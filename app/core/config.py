@@ -38,8 +38,12 @@ class Settings(BaseSettings):
     @classmethod
     def _none_disables_fallback(cls, value: str | None) -> str | None:
         return None if value is None or value.strip().lower() in ("", "none") else value.strip()
-    llm_timeout: float = Field(default=30.0, gt=0)       # seconds per request
-    llm_max_retries: int = Field(default=1, ge=0, le=5)  # library retries per model
+    # Seconds per request attempt (also sent to Gemini as its server-side deadline).
+    # Gemini 3 often needs 30-60 s when busy, so 30 s timed out too often.
+    llm_timeout: float = Field(default=60.0, gt=0)
+    # Passed to the Gemini client as its TOTAL number of attempts, including the first
+    # request: 0 or 1 = one attempt, no retry; 2 = one retry; ... (see llm_worst_case_seconds).
+    llm_max_retries: int = Field(default=1, ge=0, le=5)
     # Gemini 3 models "think" before answering, and thinking tokens count against
     # max_output_tokens. With 1024, ~870 thinking tokens left too little room and answers
     # were cut off mid-sentence (finish_reason=MAX_TOKENS). Keep generous headroom.
@@ -84,6 +88,19 @@ class Settings(BaseSettings):
                 f"CHUNK_SIZE ({self.chunk_size})."
             )
         return self
+
+    def llm_worst_case_seconds(self) -> float:
+        """Longest one LLM answer can take: every attempt of every model times out.
+
+        Per model: attempts x llm_timeout, plus google-genai's back-off pause before each
+        retry (1 s, doubling, up to 60 s, with up to +100% jitter). The primary and the
+        fallback model run one after the other. Anything calling POST /ask (e.g. the UI)
+        must wait longer than this, or it gives up while the API is still working.
+        """
+        attempts = max(1, self.llm_max_retries)
+        backoff = sum(min(60.0, 1.0 * 2**i) * 2 for i in range(attempts - 1))
+        models = 2 if self.llm_fallback_model else 1
+        return models * (attempts * self.llm_timeout + backoff)
 
     def llm_api_key(self) -> str:
         """Return the API key for the selected provider, or raise a clear error.

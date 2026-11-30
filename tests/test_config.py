@@ -149,3 +149,7 @@ def test_invalid_llm_output_settings_fail_at_startup(monkeypatch, name, value):
     monkeypatch.setenv(name, value)
     with pytest.raises(ValidationError):
         make_settings()
+
+
+def test_llm_timeout_default_is_60():
+    assert make_settings().llm_timeout == 60

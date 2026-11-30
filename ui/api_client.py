@@ -10,11 +10,26 @@ from urllib.parse import quote
 import httpx
 
 DEFAULT_API_URL = "http://localhost:8000"
+# How long the UI waits for the API. Must be LONGER than the API's worst case for one
+# answer (main + fallback model, each up to LLM_TIMEOUT = 60 s -> 120 s), plus margin for
+# retrieval and the embedding model loading on the first request. Otherwise the UI shows
+# "took too long" while the API is still working. tests/test_ui_client.py checks this.
+DEFAULT_API_TIMEOUT = 180.0
 
 
 def get_api_url() -> str:
     """API base URL from the API_URL environment variable (default: local API)."""
     return (os.environ.get("API_URL") or DEFAULT_API_URL).rstrip("/")
+
+
+def get_api_timeout() -> float:
+    """Seconds to wait for an API response, from API_TIMEOUT (default 180)."""
+    raw = os.environ.get("API_TIMEOUT", "").strip()
+    try:
+        value = float(raw) if raw else DEFAULT_API_TIMEOUT
+    except ValueError:
+        return DEFAULT_API_TIMEOUT
+    return value if value > 0 else DEFAULT_API_TIMEOUT
 
 
 # ---------- results ----------
@@ -114,11 +129,12 @@ def _detail(response: httpx.Response) -> str:
 # ---------- client ----------
 
 class DocsApiClient:
-    def __init__(self, base_url: str | None = None, timeout: float = 120.0,
+    def __init__(self, base_url: str | None = None, timeout: float | None = None,
                  transport: httpx.BaseTransport | None = None):
         # `transport` lets tests plug in fake responses (httpx.MockTransport) - no network.
         self.base_url = (base_url or get_api_url()).rstrip("/")
-        self._client = httpx.Client(base_url=self.base_url, timeout=timeout, transport=transport)
+        self.timeout = timeout if timeout is not None else get_api_timeout()
+        self._client = httpx.Client(base_url=self.base_url, timeout=self.timeout, transport=transport)
 
     def health(self) -> bool:
         try:

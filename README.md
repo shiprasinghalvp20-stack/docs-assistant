@@ -114,7 +114,10 @@ cd ui
 streamlit run app.py        # opens http://localhost:8501
 ```
 
-The API address comes from the `API_URL` environment variable (default `http://localhost:8000`).
+The API address comes from the `API_URL` environment variable (default `http://localhost:8000`). The UI
+waits up to `API_TIMEOUT` seconds (default 180) for an answer. Keep it above the API's worst
+case: main + fallback model, each up to `LLM_TIMEOUT` (60 s), so 120 s by default.
+`tests/test_timeouts.py` fails if the two drift apart.
 
 ## Run with Docker
 
