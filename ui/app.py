@@ -7,7 +7,7 @@ import streamlit as st
 
 from api_client import (
     ApiError, DocsApiClient, LLMUnavailable, RateLimited,
-    citation_label, escape_markdown, get_api_url,
+    citation_label, escape_markdown, get_api_url, plural,
 )
 
 st.set_page_config(page_title="Docs Assistant", page_icon="📄", layout="wide")
@@ -94,8 +94,8 @@ with st.sidebar:
             else:
                 show = {"indexed": st.success, "replaced": st.success,
                         "unchanged": st.info, "no_text": st.warning}[result.status]
-                show(f"**{result.filename}** - {result.status}: {result.chunks} chunks "
-                     f"from {result.pages_with_text} pages.\n\n{result.message}")
+                show(f"**{result.filename}** - {result.status}: {plural(result.chunks, 'chunk')} "
+                     f"from {plural(result.pages_with_text, 'page')}.\n\n{result.message}")
 
     st.subheader("Indexed files")
     if api_ok:
@@ -106,8 +106,8 @@ with st.sidebar:
         else:
             if documents:
                 for name, chunks in documents:
-                    st.markdown(f"- **{name}** · {chunks} chunks")
-                st.caption(f"{len(documents)} file(s), {sum(c for _, c in documents)} chunks")
+                    st.markdown(f"- **{name}** · {plural(chunks, 'chunk')}")
+                st.caption(f"{plural(len(documents), 'file')}, {plural(sum(c for _, c in documents), 'chunk')}")
             else:
                 st.caption("No documents yet - upload a PDF above.")
 

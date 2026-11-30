@@ -6,7 +6,7 @@ import pytest
 
 from ui.api_client import (
     ApiUnreachable, DocsApiClient, InvalidRequest, LLMUnavailable, RateLimited, ServerError,
-    citation_label, escape_markdown, get_api_url,
+    citation_label, escape_markdown, get_api_url, plural,
 )
 
 ASK_OK = {
@@ -35,6 +35,10 @@ def test_api_url_default_and_env(monkeypatch):
     assert get_api_url() == "http://localhost:8000"
     monkeypatch.setenv("API_URL", "http://api:8000/")
     assert get_api_url() == "http://api:8000"          # trailing slash removed
+
+
+def test_plural():
+    assert [plural(n, "chunk") for n in (0, 1, 2)] == ["0 chunks", "1 chunk", "2 chunks"]
 
 
 def test_citation_label_and_markdown_escape():

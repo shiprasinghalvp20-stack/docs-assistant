@@ -87,3 +87,11 @@ def test_not_found_shows_info(api_up, monkeypatch):
     at.chat_input[0].set_value("Who won the cricket world cup?").run()
     assert "couldn't find this" in all_text(at)
     assert at.info  # shown as an info box, not as an answer
+
+
+def test_sidebar_uses_singular_for_one_chunk_and_one_file(monkeypatch):
+    monkeypatch.setattr(api_client.DocsApiClient, "health", lambda self: True)
+    monkeypatch.setattr(api_client.DocsApiClient, "list_documents", lambda self: [("tiny.pdf", 1)])
+    text = all_text(run_app())
+    assert "tiny.pdf** · 1 chunk" in text and "1 chunks" not in text
+    assert "1 file, 1 chunk" in text

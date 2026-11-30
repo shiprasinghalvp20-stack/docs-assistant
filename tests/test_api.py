@@ -172,3 +172,27 @@ def test_openapi_documents_all_endpoints(client):
     paths = client.get("/openapi.json").json()["paths"]
     assert {"/documents", "/ask", "/health"} <= set(paths)
     assert {"get", "post"} <= set(paths["/documents"])
+
+
+# ---------- upload messages: singular / plural ----------
+
+def test_upload_message_uses_singular_for_one_page_and_one_chunk(client, make_pdf):
+    pdf = make_pdf(["Annual leave is 24 days."], name="one.pdf").read_bytes()
+    body = upload(client, name="one.pdf", content=pdf).json()
+    assert (body["pages_with_text"], body["chunks"]) == (1, 1)
+    assert body["message"] == "Indexed 1 chunk from 1 page."
+
+    again = upload(client, name="one.pdf", content=pdf).json()
+    assert again["message"] == "File already indexed and unchanged - nothing to do (1 chunk)."
+
+
+def test_upload_message_uses_plural_for_several(client):
+    body = upload(client).json()
+    assert body["message"] == "Indexed 6 chunks from 3 pages."
+
+
+def test_replaced_message_pluralises(client, make_pdf):
+    upload(client, name="doc.pdf", content=make_pdf(["First version."], name="v1.pdf").read_bytes())
+    body = upload(client, name="doc.pdf", content=make_pdf(["Second version, one page."], name="v2.pdf").read_bytes()).json()
+    assert body["status"] == "replaced"
+    assert body["message"] == "File changed: replaced the old chunks with 1 chunk from 1 page."

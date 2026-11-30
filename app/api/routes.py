@@ -13,6 +13,7 @@ from app.api.schemas import (
     ErrorResponse, SourceOut, UploadResponse,
 )
 from app.core.config import get_settings
+from app.core.text import plural
 from app.services.generation import answer_question
 from app.services.ingestion import IngestResult, get_vector_store, ingest_pdf
 from app.services.llm import LLMError, LLMRateLimitError, LLMUnavailableError
@@ -37,12 +38,17 @@ def get_llms() -> list | None:
 
 # ---------- documents ----------
 
+# {chunks} / {pages} are filled with already-pluralised phrases: "1 chunk", "6 chunks", "1 page"...
 UPLOAD_MESSAGES = {
-    "indexed": "Indexed {chunks} chunks from {pages} pages.",
-    "replaced": "File changed: replaced old chunks with {chunks} new chunks from {pages} pages.",
-    "unchanged": "File already indexed and unchanged - nothing to do ({chunks} chunks).",
+    "indexed": "Indexed {chunks} from {pages}.",
+    "replaced": "File changed: replaced the old chunks with {chunks} from {pages}.",
+    "unchanged": "File already indexed and unchanged - nothing to do ({chunks}).",
     "no_text": "No extractable text found (scanned PDF?). Nothing was indexed.",
 }
+
+
+def upload_message(status: str, chunks: int, pages: int) -> str:
+    return UPLOAD_MESSAGES[status].format(chunks=plural(chunks, "chunk"), pages=plural(pages, "page"))
 
 
 @router.post(
@@ -83,7 +89,7 @@ def upload_document(
         status=result.status,
         pages_with_text=result.pages_with_text,
         chunks=result.chunks,
-        message=UPLOAD_MESSAGES[result.status].format(chunks=result.chunks, pages=result.pages_with_text),
+        message=upload_message(result.status, result.chunks, result.pages_with_text),
     )
 
 

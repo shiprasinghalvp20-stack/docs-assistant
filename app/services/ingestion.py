@@ -17,6 +17,7 @@ from pathlib import Path
 from typing import Literal
 
 from app.core.config import get_settings
+from app.core.text import plural
 from app.services.chunker import chunk_documents
 from app.services.pdf_loader import PDFLoadError, load_pdf
 from app.services.vector_store import VectorStore
@@ -106,7 +107,7 @@ def _main() -> None:
     for pdf in args.pdfs:
         try:
             r = ingest_pdf(pdf, store)
-            print(f"{r.source}: {r.status} - {r.chunks} chunks from {r.pages_with_text} pages")
+            print(f"{r.source}: {r.status} - {plural(r.chunks, 'chunk')} from {plural(r.pages_with_text, 'page')}")
         except PDFLoadError as exc:
             print(f"Error: {exc}")
 
