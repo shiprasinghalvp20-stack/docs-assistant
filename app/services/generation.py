@@ -19,7 +19,9 @@ from dataclasses import dataclass, field
 from langchain_core.messages import BaseMessage, HumanMessage, SystemMessage
 
 from app.core.config import get_settings
-from app.services.llm import LLMError, LLMUnavailableError, get_chat_model, to_llm_error
+from app.services.llm import (
+    LLMError, LLMIncompleteAnswerError, LLMUnavailableError, finish_reason, get_chat_model, to_llm_error,
+)
 from app.services.retrieval import RetrievedChunk, retrieve
 from app.services.vector_store import VectorStore
 
@@ -178,9 +180,6 @@ def _invoke_with_fallback(messages, llms) -> tuple[str, str]:
         try:
             llm = llm or get_chat_model(name)
             response = llm.invoke(messages)
-            text = (response.text or "").strip()
-            logger.info("Answered by %s.", name)
-            return text, name
         except LLMError:
             raise                                   # e.g. unsupported provider: don't retry
         except ValueError:
@@ -191,6 +190,22 @@ def _invoke_with_fallback(messages, llms) -> tuple[str, str]:
             if not isinstance(error, LLMUnavailableError):
                 raise error from exc
             last_error = error
+            continue
+
+        # A cut-off answer must never be shown as if it were complete. STOP = finished
+        # normally; None = client reported nothing (e.g. test fakes). Anything else
+        # (MAX_TOKENS, SAFETY, RECITATION...) means the text is incomplete.
+        reason = finish_reason(response)
+        if reason not in (None, "STOP"):
+            logger.warning("%s stopped early (finish_reason=%s, usage=%s) - answer discarded.",
+                           name, reason, getattr(response, "usage_metadata", None))
+            last_error = LLMIncompleteAnswerError(
+                f"The AI model's answer was cut off ({reason}). Please try again."
+            )
+            continue
+
+        logger.info("Answered by %s.", name)
+        return (response.text or "").strip(), name
     raise last_error or LLMError("No LLM model is configured.")
 
 

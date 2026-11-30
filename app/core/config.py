@@ -40,6 +40,18 @@ class Settings(BaseSettings):
         return None if value is None or value.strip().lower() in ("", "none") else value.strip()
     llm_timeout: float = Field(default=30.0, gt=0)       # seconds per request
     llm_max_retries: int = Field(default=1, ge=0, le=5)  # library retries per model
+    # Gemini 3 models "think" before answering, and thinking tokens count against
+    # max_output_tokens. With 1024, ~870 thinking tokens left too little room and answers
+    # were cut off mid-sentence (finish_reason=MAX_TOKENS). Keep generous headroom.
+    llm_max_output_tokens: int = Field(default=4096, gt=0, le=65536)
+    # "low" = less thinking: fewer tokens, faster answers; enough for extracting facts from
+    # a few short excerpts. "high" = more thorough. "none" = use the model's own default.
+    llm_thinking_level: Literal["low", "high"] | None = "low"
+
+    @field_validator("llm_thinking_level", mode="before")
+    @classmethod
+    def _none_uses_model_default(cls, value):
+        return None if isinstance(value, str) and value.strip().lower() in ("", "none", "default") else value
 
     # --- Storage ---
     upload_dir: Path = Path("data/uploads")

@@ -9,6 +9,7 @@ ENV_VARS = [
     "LLM_PROVIDER", "GROQ_API_KEY", "GOOGLE_API_KEY", "UPLOAD_DIR", "CHROMA_DIR",
     "CHUNK_SIZE", "CHUNK_OVERLAP", "EMBEDDING_MODEL", "COLLECTION_NAME",
     "TOP_K", "MIN_SCORE", "LLM_MODEL", "LLM_FALLBACK_MODEL", "LLM_TIMEOUT", "LLM_MAX_RETRIES",
+    "LLM_MAX_OUTPUT_TOKENS", "LLM_THINKING_LEVEL",
 ]
 FAKE_KEY = "test-fake-key-123"
 
@@ -126,3 +127,25 @@ def test_llm_defaults():
 def test_fallback_model_can_be_disabled(monkeypatch, value):
     monkeypatch.setenv("LLM_FALLBACK_MODEL", value)
     assert make_settings().llm_fallback_model is None
+
+
+def test_llm_output_and_thinking_defaults():
+    s = make_settings()
+    assert s.llm_max_output_tokens == 4096       # 1024 was too small: thinking used ~870 of it
+    assert s.llm_thinking_level == "low"
+
+
+@pytest.mark.parametrize("value", ["none", "None", "default"])
+def test_thinking_level_none_uses_model_default(monkeypatch, value):
+    monkeypatch.setenv("LLM_THINKING_LEVEL", value)
+    assert make_settings().llm_thinking_level is None
+
+
+@pytest.mark.parametrize("name, value", [
+    ("LLM_THINKING_LEVEL", "medium"), ("LLM_THINKING_LEVEL", "max"),
+    ("LLM_MAX_OUTPUT_TOKENS", "0"), ("LLM_MAX_OUTPUT_TOKENS", "100000"),
+])
+def test_invalid_llm_output_settings_fail_at_startup(monkeypatch, name, value):
+    monkeypatch.setenv(name, value)
+    with pytest.raises(ValidationError):
+        make_settings()

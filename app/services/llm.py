@@ -21,6 +21,22 @@ class LLMRateLimitError(LLMUnavailableError):
     """The provider's quota/rate limit was hit (HTTP 429)."""
 
 
+class LLMIncompleteAnswerError(LLMUnavailableError):
+    """The model stopped before finishing its answer (finish_reason MAX_TOKENS, SAFETY, ...).
+
+    A subclass of LLMUnavailableError so the fallback model is tried, and so the API
+    answers 503 rather than showing a half-finished sentence.
+    """
+
+
+def finish_reason(response) -> str | None:
+    """Normalised finish reason ('STOP', 'MAX_TOKENS', ...) or None if the client didn't report one."""
+    reason = (getattr(response, "response_metadata", None) or {}).get("finish_reason")
+    if reason is None:
+        return None
+    return str(getattr(reason, "name", reason)).upper().split(".")[-1]   # enum or "FinishReason.STOP"
+
+
 @lru_cache
 def get_chat_model(model: str):
     """Create a chat model client for the configured provider (created once per model)."""
@@ -32,13 +48,18 @@ def get_chat_model(model: str):
 
     from langchain_google_genai import ChatGoogleGenerativeAI
 
+    options = {}
+    if settings.llm_thinking_level:
+        options["thinking_level"] = settings.llm_thinking_level
     return ChatGoogleGenerativeAI(
         model=model,
         api_key=settings.llm_api_key(),  # read via settings only; never logged
         timeout=settings.llm_timeout,
         max_retries=settings.llm_max_retries,
-        max_output_tokens=1024,
+        # Thinking tokens count against this limit too - see LLM_MAX_OUTPUT_TOKENS in config.py.
+        max_output_tokens=settings.llm_max_output_tokens,
         # temperature left at the model default: Google recommends this for Gemini 3 models.
+        **options,
     )
 
 

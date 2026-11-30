@@ -38,14 +38,16 @@ class BagOfWordsEmbeddings:
 class FakeLLM:
     """Scripted stand-in for Gemini: returns `reply` (or raises `error`) and records the prompt."""
 
-    def __init__(self, reply=None, error: Exception | None = None):
-        self.reply, self.error, self.calls = reply, error, []
+    def __init__(self, reply=None, error: Exception | None = None, finish_reason: str | None = None):
+        # finish_reason mimics Gemini's response_metadata, e.g. "STOP" or "MAX_TOKENS" (cut off).
+        self.reply, self.error, self.finish_reason, self.calls = reply, error, finish_reason, []
 
     def invoke(self, messages):
         self.calls.append(messages)
         if self.error:
             raise self.error
-        return AIMessage(content=self.reply)
+        metadata = {"finish_reason": self.finish_reason} if self.finish_reason else {}
+        return AIMessage(content=self.reply, response_metadata=metadata)
 
 
 class FakeAPIError(Exception):

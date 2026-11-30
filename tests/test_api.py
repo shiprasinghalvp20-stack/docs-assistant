@@ -255,3 +255,12 @@ def test_ask_no_longer_uses_chunks_from_deleted_file(client, llm, make_pdf):
     r = client.post("/ask", json={"question": "annual leave days"})
     assert 'file="extra.pdf"' not in llm.calls[-1][1].content       # gone from the prompt
     assert all(s["source"] != "extra.pdf" for s in r.json()["sources"])
+
+
+def test_cut_off_llm_answer_gives_503_not_half_a_sentence(client, llm):
+    upload(client)
+    llm.reply = "You get 24 days [company_handbook.pdf, p.1]. The documents do not contain Information"
+    llm.finish_reason = "MAX_TOKENS"
+    r = client.post("/ask", json={"question": "annual leave days"})
+    assert r.status_code == 503
+    assert "cut off" in r.json()["detail"]

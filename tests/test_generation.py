@@ -3,7 +3,9 @@ from langchain_core.messages import SystemMessage
 
 from app.services import generation
 from app.services.generation import NOT_FOUND_MESSAGE, Citation, answer_question, validate_citations
-from app.services.llm import LLMError, LLMRateLimitError, LLMUnavailableError, to_llm_error
+from app.services.llm import (
+    LLMError, LLMIncompleteAnswerError, LLMRateLimitError, LLMUnavailableError, to_llm_error,
+)
 from app.services.retrieval import RetrievedChunk
 from tests.fakes import FakeAPIError, FakeLLM
 
@@ -198,3 +200,54 @@ def test_error_mapping(exc, kind, phrase):
 def test_error_message_never_echoes_raw_provider_text():
     error = to_llm_error(FakeAPIError(400, "API key not valid: FAKE-KEY-NOT-REAL-123"), "m")
     assert "FAKE-KEY-NOT-REAL-123" not in str(error)
+
+
+# ---------- cut-off answers (finish_reason) ----------
+
+CUT_OFF = ("You get 24 days of paid annual leave [handbook.pdf, p.1]. "
+           "The documents do not contain Information")       # what the user saw: ends mid-sentence
+
+
+def test_cut_off_answer_is_discarded_and_fallback_answers(chunks):
+    main = FakeLLM(CUT_OFF, finish_reason="MAX_TOKENS")
+    backup = FakeLLM("You get 24 days of paid annual leave [handbook.pdf, p.1].", finish_reason="STOP")
+    result = answer_question("holidays?", llms=[("main", main), ("backup", backup)])
+    assert result.model == "backup"
+    assert result.answer == "You get 24 days of paid annual leave [handbook.pdf, p.1]."
+    assert "Information" not in result.answer
+    assert len(main.calls) == 1 and len(backup.calls) == 1
+
+
+def test_cut_off_answer_from_every_model_gives_clear_error(chunks):
+    llms = [("a", FakeLLM(CUT_OFF, finish_reason="MAX_TOKENS")),
+            ("b", FakeLLM(CUT_OFF, finish_reason="MAX_TOKENS"))]
+    with pytest.raises(LLMIncompleteAnswerError, match=r"cut off \(MAX_TOKENS\)") as err:
+        answer_question("holidays?", llms=llms)
+    assert isinstance(err.value, LLMUnavailableError)      # -> API answers 503, never a half sentence
+
+
+@pytest.mark.parametrize("reason", ["MAX_TOKENS", "SAFETY", "RECITATION", "OTHER"])
+def test_any_non_stop_finish_reason_counts_as_incomplete(chunks, reason):
+    with pytest.raises(LLMIncompleteAnswerError, match=reason):
+        answer_question("holidays?", llms=[("only", FakeLLM(CUT_OFF, finish_reason=reason))])
+
+
+@pytest.mark.parametrize("reason", ["STOP", None])
+def test_finished_or_unreported_answer_is_accepted(chunks, reason):
+    result = ask(FakeLLM("24 days [handbook.pdf, p.1].", finish_reason=reason))
+    assert result.found is True
+
+
+def test_finish_reason_is_normalised():
+    from types import SimpleNamespace
+
+    from app.services.llm import finish_reason
+
+    def response(value):
+        return SimpleNamespace(response_metadata={"finish_reason": value})
+
+    assert finish_reason(response("STOP")) == "STOP"
+    assert finish_reason(response("FinishReason.MAX_TOKENS")) == "MAX_TOKENS"
+    assert finish_reason(response(SimpleNamespace(name="MAX_TOKENS"))) == "MAX_TOKENS"   # enum value
+    assert finish_reason(SimpleNamespace(response_metadata={})) is None
+    assert finish_reason(object()) is None
