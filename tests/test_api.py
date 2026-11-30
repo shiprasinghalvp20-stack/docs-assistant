@@ -196,3 +196,62 @@ def test_replaced_message_pluralises(client, make_pdf):
     body = upload(client, name="doc.pdf", content=make_pdf(["Second version, one page."], name="v2.pdf").read_bytes()).json()
     assert body["status"] == "replaced"
     assert body["message"] == "File changed: replaced the old chunks with 1 chunk from 1 page."
+
+
+# ---------- DELETE /documents/{filename} ----------
+
+def test_delete_removes_only_that_file(client, upload_dir, make_pdf):
+    upload(client)                                                     # handbook: 6 chunks
+    upload(client, name="extra.pdf", content=make_pdf(["Contractors get 40 days of annual leave."]).read_bytes())
+
+    r = client.delete("/documents/extra.pdf")
+    assert r.status_code == 200
+    body = r.json()
+    assert body["filename"] == "extra.pdf"
+    assert body["chunks_removed"] == 1
+    assert body["file_removed"] is True
+    assert body["message"] == "Removed extra.pdf (1 chunk)."
+
+    assert client.get("/documents").json() == {
+        "documents": [{"filename": "company_handbook.pdf", "chunks": 6}], "total_chunks": 6}
+    assert not (upload_dir / "extra.pdf").exists()
+    assert (upload_dir / "company_handbook.pdf").exists()             # other file untouched
+
+
+def test_delete_unknown_file_gives_404(client):
+    r = client.delete("/documents/nope.pdf")
+    assert r.status_code == 404
+    assert "not an indexed document" in r.json()["detail"]
+
+
+def test_delete_twice_gives_404_the_second_time(client):
+    upload(client)
+    assert client.delete("/documents/company_handbook.pdf").status_code == 200
+    assert client.delete("/documents/company_handbook.pdf").status_code == 404
+
+
+def test_path_traversal_name_is_not_found(client, upload_dir):
+    upload(client)
+    assert client.delete("/documents/..%2F..%2Fapp%2Fmain.py").status_code == 404
+    assert (upload_dir / "company_handbook.pdf").exists()
+
+
+def test_reupload_after_delete_indexes_fresh(client):
+    upload(client)
+    client.delete("/documents/company_handbook.pdf")
+    body = upload(client).json()
+    assert body["status"] == "indexed"          # not "unchanged": the old hash record is gone
+    assert body["chunks"] == 6
+
+
+def test_ask_no_longer_uses_chunks_from_deleted_file(client, llm, make_pdf):
+    upload(client)
+    upload(client, name="extra.pdf", content=make_pdf(["Contractors get 40 annual leave days."]).read_bytes())
+
+    client.post("/ask", json={"question": "annual leave days"})
+    assert 'file="extra.pdf"' in llm.calls[-1][1].content           # retrieved before deletion
+
+    client.delete("/documents/extra.pdf")
+    r = client.post("/ask", json={"question": "annual leave days"})
+    assert 'file="extra.pdf"' not in llm.calls[-1][1].content       # gone from the prompt
+    assert all(s["source"] != "extra.pdf" for s in r.json()["sources"])

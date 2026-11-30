@@ -27,6 +27,13 @@ class DocumentsResponse(BaseModel):
     total_chunks: int
 
 
+class DeleteResponse(BaseModel):
+    filename: str
+    chunks_removed: int
+    file_removed: bool = Field(description="True if the saved copy in the uploads folder was deleted too")
+    message: str
+
+
 class AskRequest(BaseModel):
     question: str = Field(min_length=1, max_length=1000, description="Your question in plain English")
     k: int | None = Field(default=None, ge=1, le=20, description="Max chunks to retrieve (default: TOP_K)")

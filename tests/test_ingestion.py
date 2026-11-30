@@ -83,3 +83,32 @@ def test_file_hash_is_stable_and_content_based(tmp_path):
     assert file_sha256(a) == file_sha256(b)
     b.write_bytes(b"different")
     assert file_sha256(a) != file_sha256(b)
+
+
+# ---------- delete_document ----------
+
+def test_delete_document_never_deletes_outside_upload_dir(store, tmp_path):
+    """A source name like '../outside.pdf' must not reach files outside the upload folder."""
+    from langchain_core.documents import Document
+
+    from app.services.ingestion import delete_document
+
+    upload_dir = tmp_path / "uploads"
+    upload_dir.mkdir()
+    outside = tmp_path / "outside.pdf"
+    outside.write_bytes(b"%PDF-1.4 keep me")
+    store.add_chunks([Document(page_content="x", metadata={
+        "source": "../outside.pdf", "page": 1, "chunk_index": 0, "start_index": 0,
+        "chunk_id": "../outside.pdf::p1::c0"})])
+
+    result = delete_document("../outside.pdf", store, upload_dir)
+    assert result.chunks_removed == 1
+    assert result.file_removed is False
+    assert outside.exists()
+
+
+def test_delete_document_unknown_raises(store, tmp_path):
+    from app.services.ingestion import DocumentNotFoundError, delete_document
+
+    with pytest.raises(DocumentNotFoundError):
+        delete_document("missing.pdf", store, tmp_path)

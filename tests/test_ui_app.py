@@ -95,3 +95,54 @@ def test_sidebar_uses_singular_for_one_chunk_and_one_file(monkeypatch):
     text = all_text(run_app())
     assert "tiny.pdf** · 1 chunk" in text and "1 chunks" not in text
     assert "1 file, 1 chunk" in text
+
+
+# ---------- removing a file from the sidebar ----------
+
+@pytest.fixture
+def two_files(monkeypatch):
+    """Fake API with two indexed files; delete() really removes from the fake list."""
+    docs = [("handbook.pdf", 6), ("resume.pdf", 35)]
+    calls = []
+
+    def fake_delete(self, name):
+        calls.append(name)
+        docs[:] = [d for d in docs if d[0] != name]
+        return f"Removed {name} (35 chunks)."
+
+    monkeypatch.setattr(api_client.DocsApiClient, "health", lambda self: True)
+    monkeypatch.setattr(api_client.DocsApiClient, "list_documents", lambda self: list(docs))
+    monkeypatch.setattr(api_client.DocsApiClient, "delete", fake_delete)
+    return docs, calls
+
+
+def test_bin_button_only_asks_for_confirmation(two_files):
+    docs, calls = two_files
+    at = run_app()
+    at.button(key="del-resume.pdf").click().run()
+    assert not at.exception, at.exception
+    assert any("Remove **resume.pdf**?" in w.value for w in at.warning)
+    assert calls == []                                  # nothing deleted yet
+
+
+def test_cancel_keeps_the_file(two_files):
+    docs, calls = two_files
+    at = run_app()
+    at.button(key="del-resume.pdf").click().run()
+    at.button(key="cancel-del-resume.pdf").click().run()
+    assert calls == []
+    assert not any("Remove **resume.pdf**?" in w.value for w in at.warning)
+    assert "resume.pdf" in all_text(at)
+
+
+def test_confirm_deletes_and_refreshes_list(two_files):
+    docs, calls = two_files
+    at = run_app()
+    at.button(key="del-resume.pdf").click().run()
+    at.button(key="confirm-del-resume.pdf").click().run()
+    assert not at.exception, at.exception
+    assert calls == ["resume.pdf"]
+    text = all_text(at)
+    assert "Removed resume.pdf" in text                 # success message
+    assert "resume.pdf** ·" not in text                 # gone from the list
+    assert "handbook.pdf** · 6 chunks" in text

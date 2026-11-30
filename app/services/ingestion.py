@@ -81,6 +81,42 @@ def ingest_pdf(
     return IngestResult(source, status, len(pages), len(chunks))
 
 
+class DocumentNotFoundError(Exception):
+    """The file is not in the index."""
+
+
+@dataclass
+class DeleteResult:
+    source: str
+    chunks_removed: int
+    file_removed: bool   # was a saved copy in the upload folder deleted?
+
+
+def delete_document(source: str, store: VectorStore, upload_dir: Path) -> DeleteResult:
+    """Remove one file from the index, plus its saved copy in upload_dir.
+
+    The change-detection record (file_hash + chunk settings) is stored on the chunks
+    themselves, so deleting the chunks also forgets it: a later re-upload of the same
+    file is indexed fresh instead of being reported as "unchanged".
+    Raises DocumentNotFoundError if the file has no chunks in the index.
+    """
+    removed = store.delete_source(source)
+    if removed == 0:
+        raise DocumentNotFoundError(f"'{source}' is not an indexed document.")
+
+    # Delete the saved copy only if it is directly inside upload_dir. The name comes from
+    # the URL, so never let something like "../app/main.py" point outside the folder.
+    upload_root = upload_dir.resolve()
+    candidate = (upload_dir / source).resolve()
+    file_removed = False
+    if candidate.parent == upload_root and candidate.is_file():
+        candidate.unlink()
+        file_removed = True
+
+    logger.info("Deleted %s: %d chunks removed, saved copy removed: %s", source, removed, file_removed)
+    return DeleteResult(source, removed, file_removed)
+
+
 @lru_cache
 def get_vector_store() -> VectorStore:
     """The app's shared vector store, configured from settings (created once)."""

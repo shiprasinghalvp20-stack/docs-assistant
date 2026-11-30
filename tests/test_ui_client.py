@@ -5,7 +5,7 @@ import httpx
 import pytest
 
 from ui.api_client import (
-    ApiUnreachable, DocsApiClient, InvalidRequest, LLMUnavailable, RateLimited, ServerError,
+    ApiUnreachable, DocsApiClient, InvalidRequest, LLMUnavailable, NotFound, RateLimited, ServerError,
     citation_label, escape_markdown, get_api_url, plural,
 )
 
@@ -158,3 +158,20 @@ def test_timeout_is_reported_as_busy():
         raise httpx.ReadTimeout("timed out")
     with pytest.raises(LLMUnavailable, match="took too long"):
         client_with(slow).ask("q")
+
+
+def test_delete_sends_url_encoded_name_and_returns_message():
+    seen = {}
+
+    def handler(request: httpx.Request):
+        seen["method"], seen["raw_path"] = request.method, request.url.raw_path
+        return httpx.Response(200, json={"filename": "my file.pdf", "chunks_removed": 2,
+                                         "file_removed": True, "message": "Removed my file.pdf (2 chunks)."})
+
+    assert client_with(handler).delete("my file.pdf") == "Removed my file.pdf (2 chunks)."
+    assert seen == {"method": "DELETE", "raw_path": b"/documents/my%20file.pdf"}
+
+
+def test_delete_unknown_file_raises_not_found():
+    with pytest.raises(NotFound, match="not an indexed document"):
+        client_with(reply(404, {"detail": "'x.pdf' is not an indexed document."})).delete("x.pdf")

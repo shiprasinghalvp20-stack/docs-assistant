@@ -5,6 +5,7 @@ Every failure becomes an ApiError whose `.message` is friendly enough to show to
 """
 import os
 from dataclasses import dataclass, field
+from urllib.parse import quote
 
 import httpx
 
@@ -73,6 +74,10 @@ class InvalidRequest(ApiError):
     """HTTP 400 / 413 / 422: the input was rejected (bad file, too large, empty question...)."""
 
 
+class NotFound(ApiError):
+    """HTTP 404: e.g. the document was already removed."""
+
+
 class ServerError(ApiError):
     """HTTP 502 / other 5xx: a problem on the server side."""
 
@@ -130,6 +135,11 @@ class DocsApiClient:
         return UploadResult(data["filename"], data["status"], data["pages_with_text"],
                             data["chunks"], data["message"])
 
+    def delete(self, filename: str) -> str:
+        """Remove an indexed file. Returns the API's confirmation message."""
+        data = self._request("DELETE", f"/documents/{quote(filename, safe='')}")
+        return data["message"]
+
     def ask(self, question: str) -> AskResult:
         data = self._request("POST", "/ask", json={"question": question})
         return AskResult(
@@ -164,6 +174,8 @@ class DocsApiClient:
             raise LLMUnavailable("The AI model is temporarily overloaded. Please try again in a moment.")
         if code in (400, 413, 422):
             raise InvalidRequest(_detail(response))
+        if code == 404:
+            raise NotFound(_detail(response))
         if code == 502:
             raise ServerError(f"The server couldn't use the AI model: {_detail(response)}")
         raise ServerError(f"Unexpected server error (HTTP {code}). Please try again.")

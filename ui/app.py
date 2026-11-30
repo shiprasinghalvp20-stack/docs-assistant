@@ -98,6 +98,9 @@ with st.sidebar:
                      f"from {plural(result.pages_with_text, 'page')}.\n\n{result.message}")
 
     st.subheader("Indexed files")
+    # Result of a delete from the previous run (the page reruns after deleting).
+    if flash := st.session_state.pop("delete_flash", None):
+        (st.success if flash[0] == "ok" else st.error)(flash[1])
     if api_ok:
         try:
             documents = client.list_documents()
@@ -105,8 +108,29 @@ with st.sidebar:
             st.caption(exc.message)
         else:
             if documents:
+                pending = st.session_state.get("pending_delete")
                 for name, chunks in documents:
-                    st.markdown(f"- **{name}** · {plural(chunks, 'chunk')}")
+                    left, right = st.columns([5, 1], vertical_alignment="center")
+                    left.markdown(f"**{name}** · {plural(chunks, 'chunk')}")
+                    # Step 1: the bin button only ASKS; nothing is deleted yet.
+                    if right.button("🗑", key=f"del-{name}", help=f"Remove {name}"):
+                        st.session_state.pending_delete = name
+                        st.rerun()
+                    # Step 2: explicit confirmation, so a mis-click can't delete a file.
+                    if pending == name:
+                        st.warning(f"Remove **{name}**? Its chunks are deleted from the index and "
+                                   f"answers can no longer cite it. You can upload it again later.")
+                        yes, no = st.columns(2)
+                        if yes.button("Yes, remove", key=f"confirm-del-{name}", type="primary", width="stretch"):
+                            try:
+                                st.session_state.delete_flash = ("ok", client.delete(name))
+                            except ApiError as exc:
+                                st.session_state.delete_flash = ("error", exc.message)
+                            st.session_state.pending_delete = None
+                            st.rerun()
+                        if no.button("Cancel", key=f"cancel-del-{name}", width="stretch"):
+                            st.session_state.pending_delete = None
+                            st.rerun()
                 st.caption(f"{plural(len(documents), 'file')}, {plural(sum(c for _, c in documents), 'chunk')}")
             else:
                 st.caption("No documents yet - upload a PDF above.")

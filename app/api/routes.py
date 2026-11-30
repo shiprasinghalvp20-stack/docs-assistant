@@ -9,13 +9,15 @@ import logging
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile, status
 
 from app.api.schemas import (
-    AskRequest, AskResponse, CitationOut, DocumentInfo, DocumentsResponse,
+    AskRequest, AskResponse, CitationOut, DeleteResponse, DocumentInfo, DocumentsResponse,
     ErrorResponse, SourceOut, UploadResponse,
 )
 from app.core.config import get_settings
 from app.core.text import plural
 from app.services.generation import answer_question
-from app.services.ingestion import IngestResult, get_vector_store, ingest_pdf
+from app.services.ingestion import (
+    DocumentNotFoundError, IngestResult, delete_document, get_vector_store, ingest_pdf,
+)
 from app.services.llm import LLMError, LLMRateLimitError, LLMUnavailableError
 from app.services.pdf_loader import PDFLoadError
 from app.services.uploads import InvalidUploadError, UploadTooLargeError, save_pdf_upload
@@ -99,6 +101,28 @@ def list_documents(store: VectorStore = Depends(get_store)) -> DocumentsResponse
     return DocumentsResponse(
         documents=[DocumentInfo(filename=name, chunks=n) for name, n in counts.items()],
         total_chunks=sum(counts.values()),
+    )
+
+
+@router.delete(
+    "/documents/{filename}",
+    response_model=DeleteResponse,
+    tags=["documents"],
+    summary="Remove an indexed file",
+    responses={404: {"model": ErrorResponse, "description": "File is not indexed"}},
+)
+def remove_document(filename: str, store: VectorStore = Depends(get_store)) -> DeleteResponse:
+    """Delete a file's chunks from the vector store and its saved copy. Re-uploading it
+    later indexes it fresh. Use the exact `filename` shown by GET /documents."""
+    try:
+        result = delete_document(filename, store, get_settings().upload_dir)
+    except DocumentNotFoundError as exc:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, str(exc)) from exc
+    return DeleteResponse(
+        filename=result.source,
+        chunks_removed=result.chunks_removed,
+        file_removed=result.file_removed,
+        message=f"Removed {result.source} ({plural(result.chunks_removed, 'chunk')}).",
     )
 
 

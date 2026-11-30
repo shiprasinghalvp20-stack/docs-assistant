@@ -73,15 +73,17 @@ Open http://127.0.0.1:8000/docs for the interactive API.
 |---|---|---|
 | `POST` | `/documents` | Upload a PDF (multipart form field `file`); validates, saves to `data/uploads`, indexes it |
 | `GET` | `/documents` | List indexed files and their chunk counts |
+| `DELETE` | `/documents/{filename}` | Remove a file: deletes its chunks and saved copy (re-uploading later indexes it fresh); `404` if not indexed |
 | `POST` | `/ask` | `{"question": "..."}` -> answer, citations, source chunks, model used |
 | `GET` | `/health` | Liveness check |
 
-Status codes: `200` OK · `400` not a valid PDF · `413` file too large · `422` invalid input ·
+Status codes: `200` OK · `400` not a valid PDF · `404` document not indexed · `413` file too large · `422` invalid input ·
 `429` LLM rate limit (see `Retry-After`) · `502` LLM rejected our config (e.g. bad key) ·
 `503` LLM temporarily unavailable.
 
 ```bash
 curl -X POST http://127.0.0.1:8000/documents -F "file=@samples/company_handbook.pdf"
+curl -X DELETE http://127.0.0.1:8000/documents/company_handbook.pdf
 curl -X POST http://127.0.0.1:8000/ask -H "Content-Type: application/json"      -d '{"question": "How many holidays do I get?"}'
 ```
 
@@ -100,7 +102,7 @@ curl -X POST http://127.0.0.1:8000/ask -H "Content-Type: application/json"      
 
 A chat page that talks to the API over HTTP. It needs no API key and no ML libraries.
 
-- **Sidebar:** API status, upload a PDF (with status and chunk count), list of indexed files
+- **Sidebar:** API status, upload a PDF (with status and chunk count), list of indexed files with a 🗑 **Remove** button (asks for confirmation first)
 - **Chat:** ask questions, get answers with `[file, p.N]` citations, and expand **Sources** to see the retrieved chunks with page and similarity score
 - **Friendly messages** for "not found", rate limits (429), the model being overloaded (503) and the API being down
 - **Chat history** is kept while the browser tab is open
