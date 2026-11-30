@@ -62,7 +62,7 @@ class Answer:
     answer: str
     found: bool                                   # False -> answer is NOT_FOUND_MESSAGE
     citations: list[Citation] = field(default_factory=list)          # valid, unique, in order
-    sources: list[RetrievedChunk] = field(default_factory=list)      # chunks that were cited
+    sources: list[RetrievedChunk] = field(default_factory=list)      # all retrieved chunks from cited pages, best score first
     removed_citations: list[str] = field(default_factory=list)       # invented by the LLM
     model: str | None = None                      # which LLM answered (None = not called)
 
@@ -155,13 +155,15 @@ def answer_question(
             logger.warning("Answer from %s had no valid citation - withheld as ungrounded.", model)
         return Answer(question, NOT_FOUND_MESSAGE, found=False, removed_citations=removed, model=model)
 
+    # Citations point to a page, not a chunk, and one page can have several retrieved chunks
+    # (e.g. annual leave in p1::c0, sick leave in p1::c1). Return every retrieved chunk from a
+    # cited page, so the evidence for each cited fact is visible. Uncited pages stay hidden.
     cited = {(c.source, c.page) for c in citations}
-    seen: set[tuple[str, int]] = set()
-    sources = []
-    for c in chunks:  # chunks are best-score first; keep the best chunk per cited page
-        if (c.source, c.page) in cited and (c.source, c.page) not in seen:
-            seen.add((c.source, c.page))
-            sources.append(c)
+    sources = sorted(
+        (c for c in chunks if (c.source, c.page) in cited),
+        key=lambda c: c.score,
+        reverse=True,
+    )
     return Answer(question, text, True, citations, sources, removed, model)
 
 

@@ -9,6 +9,8 @@ from tests.fakes import FakeAPIError, FakeLLM
 
 LEAVE = RetrievedChunk("Employees receive 24 days of paid annual leave.", "handbook.pdf", 1, "handbook.pdf::p1::c0", 0.40)
 EXPENSE = RetrievedChunk("The daily meal allowance is Rs. 1,500.", "handbook.pdf", 4, "handbook.pdf::p4::c0", 0.30)
+# A second chunk from the SAME page as LEAVE (page 1), like the real handbook with 200-char chunks.
+SICK = RetrievedChunk("Employees also receive 10 days of paid sick leave.", "handbook.pdf", 1, "handbook.pdf::p1::c1", 0.35)
 
 
 @pytest.fixture
@@ -49,6 +51,25 @@ def test_grounded_answer_with_valid_citation(chunks):
     assert result.citations == [Citation("handbook.pdf", 1)]
     assert result.sources == [LEAVE]          # only the cited chunk, not every retrieved one
     assert result.model == "fake-model"
+
+
+def test_all_retrieved_chunks_from_a_cited_page_are_sources_best_first(monkeypatch):
+    """Regression: page 1 has two retrieved chunks; the answer cites p.1 once but uses both.
+    Previously only the best chunk per page was kept, hiding the sick-leave evidence."""
+    # Deliberately unsorted, to check that sources are ordered by score.
+    monkeypatch.setattr(generation, "retrieve", lambda question, **kwargs: [SICK, LEAVE])
+    reply = "You get 24 days of annual leave and 10 days of sick leave [handbook.pdf, p.1]."
+    result = ask(FakeLLM(reply))
+    assert result.citations == [Citation("handbook.pdf", 1)]
+    assert result.sources == [LEAVE, SICK]                 # both page-1 chunks, best score first
+    assert any("sick leave" in s.text for s in result.sources)
+
+
+def test_chunks_from_uncited_pages_are_not_sources(monkeypatch):
+    monkeypatch.setattr(generation, "retrieve", lambda question, **kwargs: [LEAVE, SICK, EXPENSE])
+    result = ask(FakeLLM("24 days of annual leave and 10 days of sick leave [handbook.pdf, p.1]."))
+    assert result.sources == [LEAVE, SICK]
+    assert EXPENSE not in result.sources                   # retrieved, but page 4 wasn't cited
 
 
 def test_gemini_list_content_is_read_as_text(chunks):
