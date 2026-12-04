@@ -189,3 +189,49 @@ def format_table(rows: list[dict], columns: list[str]) -> str:
     sep = "  ".join("-" * w for w in widths)
     body = ["  ".join(v.rjust(w) for v, w in zip(r, widths)) for r in cells]
     return "\n".join([line, sep, *body])
+
+
+# ---------- answer evaluation (calls the real LLM; see eval/run_answer_eval.py) ----------
+# Retrieval metrics can't catch a model that is GIVEN the right chunks but still says
+# "not found" (e.g. "holidays" vs "annual leave"). These checks look at the final answer.
+
+@dataclass(frozen=True)
+class AnswerCase:
+    id: str
+    question: str
+    expect_found: bool                       # False -> must reply "not found"
+    pages: frozenset[tuple[str, int]]        # an answer must cite at least one of these
+    must_contain: tuple[str, ...] = ()       # facts the answer must state (case-insensitive)
+
+
+def load_answer_cases(path: str | Path) -> tuple[list[Path], list[AnswerCase]]:
+    """Read the answer-level question set. Document paths are relative to the project root."""
+    path = Path(path)
+    data = json.loads(path.read_text(encoding="utf-8"))
+    root = path.resolve().parent.parent
+    cases = [
+        AnswerCase(
+            id=c["id"],
+            question=c["question"],
+            expect_found=c["expect_found"],
+            pages=frozenset((p["source"], p["page"]) for p in c.get("pages", [])),
+            must_contain=tuple(c.get("must_contain", [])),
+        )
+        for c in data["cases"]
+    ]
+    return [root / d for d in data["documents"]], cases
+
+
+def check_answer(case: AnswerCase, answer) -> list[str]:
+    """Problems with one answer ([] = pass). `answer` is a generation.Answer (duck-typed)."""
+    if not case.expect_found:
+        return [] if not answer.found else [f"should be 'not found' but answered: {answer.answer!r}"]
+    if not answer.found:
+        return ["said 'not found' although the documents answer it"]
+    problems = []
+    cited = {(c.source, c.page) for c in answer.citations}
+    if case.pages and not cited & case.pages:
+        problems.append(f"cites {sorted(cited)}, expected one of {sorted(case.pages)}")
+    text = answer.answer.lower()
+    problems += [f"missing {fact!r}" for fact in case.must_contain if fact.lower() not in text]
+    return problems

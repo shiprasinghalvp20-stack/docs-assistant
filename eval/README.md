@@ -1,7 +1,8 @@
 # Evaluation
 
 Measures **retrieval** quality on a labelled question set. No LLM calls, so it is free
-and gives the same result every run.
+and gives the same result every run. To check the LLM's final answers, see
+[Answer evaluation](#answer-evaluation-real-llm) below.
 
 ```bash
 python -m eval.run_eval
@@ -68,3 +69,38 @@ The defaults were changed to **CHUNK_SIZE=200, CHUNK_OVERLAP=40** (MIN_SCORE sta
 After re-indexing, the evaluation reports **0 mistakes** with these settings: 100% Hit@4 and 100% off-topic rejection.
 100/20 scored best on the numbers, but 100-character chunks are single sentences that lose context, and that hurts
 answer quality, which this retrieval-only evaluation doesn't measure. 200/40 keeps one or two full sentences per chunk.
+
+## Answer evaluation (real LLM)
+
+Retrieval metrics can't catch a model that is **given the right excerpts but still answers badly**.
+`answer_questions.json` checks the final answer instead. An answerable case passes only if it is found,
+cites the expected page and states the key fact. A "not found" case passes only if the model declines.
+
+```bash
+python -m eval.run_answer_eval                                  # LLM_MODEL, no fallback
+python -m eval.run_answer_eval --model gemini-3.5-flash-lite
+python -m eval.run_answer_eval --ids s01 --repeat 6             # one question, several times
+```
+
+It uses your API key and free-tier quota (one call per question that retrieves something), so it is
+opt-in and not part of `pytest`. Answers vary from run to run, so use `--repeat` before drawing conclusions.
+A per-minute rate limit is waited out and retried once. A daily limit is reported as a failure.
+
+### Synonyms: "holidays" vs "annual leave" (2026-12-04)
+gemini-3.6-flash answered "How many holidays do I get?" with "not found" about half the time, while
+"How many days of annual leave do I get?" always worked. Retrieval was fine: the annual-leave chunk
+ranked #1 (0.347). The model read "holidays" literally (public holidays). The system prompt now says
+to match by meaning, gives everyday synonyms (holidays / vacation / time off / PTO = annual leave), and
+says that a different topic is not a synonym, so related-but-uncovered questions still get "not found".
+
+| Prompt | `s01` holidays, gemini-3.6-flash ×6 | Full set, gemini-3.5-flash-lite |
+|---|---|---|
+| Before | 3/6 | – |
+| After | 5/5 answered (1 call rate-limited) | 8/8 (incl. cricket, maternity leave, health insurance → not found) |
+
+On gemini-3.6-flash, the full set after the change gave 6/6 answered cases correct. `s03` and `n03`
+couldn't run because the free-tier daily quota ran out.
+
+**Caveat:** the prompt names the holidays question as its example, so `s01` partly tests the prompt
+against itself. `s04` ("paid days away from work") uses wording that isn't in the prompt, so it checks
+that the rule generalises.

@@ -28,6 +28,7 @@
     {"id": "a22", "category": "answerable", "question": "How do I get reimbursed for travel costs?", "expected": [{"source": "company_handbook.pdf", "page": 4}]},
     {"id": "a23", "category": "answerable", "question": "daily food allowance", "expected": [{"source": "company_handbook.pdf", "page": 4}]},
     {"id": "a24", "category": "answerable", "question": "How long after buying something can I claim the money back?", "expected": [{"source": "company_handbook.pdf", "page": 4}]},
+    {"id": "a25", "category": "answerable", "question": "How many holidays do I get?", "expected": [{"source": "company_handbook.pdf", "page": 1}]},
 
     {"id": "o01", "category": "off_topic", "question": "Who won the cricket world cup?", "expected": []},
     {"id": "o02", "category": "off_topic", "question": "What is the capital of Japan?", "expected": []},

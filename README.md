@@ -37,9 +37,9 @@ app/
   core/config.py       settings, read from environment / .env
   services/            pdf_loader, chunker, embeddings, vector_store, ingestion,
                        retrieval, llm, generation, uploads
-  evaluation.py        retrieval metrics (Hit Rate@k, MRR, rejection)
+  evaluation.py        retrieval metrics (Hit Rate@k, MRR, rejection) + answer checks
 tests/                 pytest tests (fake embeddings + fake LLM, no network)
-eval/                  labelled questions + evaluation script (see eval/README.md)
+eval/                  labelled questions + retrieval and answer evaluation scripts (see eval/README.md)
 ui/                    Streamlit chat UI (app.py) + API client (api_client.py) + its Dockerfile
 scripts/               helper scripts (make_sample_pdf.py)
 samples/               small fictional PDF for demos and tests
@@ -211,6 +211,13 @@ python -m eval.run_eval
 
 Compares chunk sizes and `MIN_SCORE` values on a labelled question set (Hit Rate@k, MRR,
 off-topic rejection). Retrieval only, so no LLM calls and no cost. Results and findings: [eval/README.md](eval/README.md).
+
+```bash
+python -m eval.run_answer_eval
+```
+
+Checks the final **answers** with the real LLM: synonyms such as "holidays" must be answered from the
+annual-leave text, and off-topic questions must still get "not found". This uses your API quota, so it is opt-in.
 
 ## Test
 

@@ -3,13 +3,15 @@ from pathlib import Path
 import pytest
 
 from app.evaluation import (
-    EvalQuestion, QuestionRun, evaluate_chunk_configs, format_table, hit_rate,
-    load_dataset, mrr, rejection_rate, score, score_gap,
+    AnswerCase, EvalQuestion, QuestionRun, check_answer, evaluate_chunk_configs, format_table, hit_rate,
+    load_answer_cases, load_dataset, mrr, rejection_rate, score, score_gap,
 )
+from app.services.generation import NOT_FOUND_MESSAGE, Answer, Citation
 from app.services.pdf_loader import load_pdf
 from tests.fakes import BagOfWordsEmbeddings
 
 DATASET = Path(__file__).resolve().parent.parent / "eval" / "handbook_questions.json"
+ANSWER_DATASET = DATASET.with_name("answer_questions.json")
 
 
 def q(id, category="answerable", page=None):
@@ -107,6 +109,62 @@ def test_dataset_covers_every_page_and_category():
     assert labelled == real_pages
     assert sum(x.category == "off_topic" for x in questions) >= 5
     assert sum(x.category == "unanswerable" for x in questions) >= 3
+
+
+def test_synonym_and_off_topic_questions_are_in_the_retrieval_set():
+    _, questions = load_dataset(DATASET)
+    by_question = {x.question: x for x in questions}
+    holidays = by_question["How many holidays do I get?"]
+    assert (holidays.category, holidays.expected) == ("answerable", {("company_handbook.pdf", 1)})
+    assert by_question["Who won the cricket world cup?"].category == "off_topic"
+
+
+# ---------- answer-level checks (eval/run_answer_eval.py) ----------
+
+HOLIDAYS = AnswerCase("s01", "How many holidays do I get?", True,
+                      frozenset({("company_handbook.pdf", 1)}), ("24",))
+CRICKET = AnswerCase("n01", "Who won the cricket world cup?", False, frozenset())
+
+
+def answer(text, *cites, found=True):
+    return Answer("q", text, found, [Citation(src, page) for src, page in cites])
+
+
+def test_answer_with_fact_and_expected_page_passes():
+    good = answer("You get 24 days of paid annual leave [company_handbook.pdf, p.1].", ("company_handbook.pdf", 1))
+    assert check_answer(HOLIDAYS, good) == []
+
+
+def test_not_found_for_an_answerable_synonym_question_fails():
+    """The bug this check exists for: right excerpts retrieved, model still says 'not found'."""
+    assert check_answer(HOLIDAYS, answer(NOT_FOUND_MESSAGE, found=False)) == [
+        "said 'not found' although the documents answer it"]
+
+
+def test_wrong_page_or_missing_fact_fails():
+    wrong = answer("Remote work is 3 days a week [company_handbook.pdf, p.2].", ("company_handbook.pdf", 2))
+    problems = check_answer(HOLIDAYS, wrong)
+    assert any("expected one of" in p for p in problems)
+    assert "missing '24'" in problems
+
+
+def test_off_topic_must_be_not_found():
+    assert check_answer(CRICKET, answer(NOT_FOUND_MESSAGE, found=False)) == []
+    stretched = answer("India won [company_handbook.pdf, p.1].", ("company_handbook.pdf", 1))
+    assert check_answer(CRICKET, stretched)[0].startswith("should be 'not found'")
+
+
+def test_answer_dataset_has_both_questions_and_is_well_formed():
+    documents, cases = load_answer_cases(ANSWER_DATASET)
+    assert all(d.exists() for d in documents)
+    assert len({c.id for c in cases}) == len(cases)
+    by_question = {c.question: c for c in cases}
+    assert by_question["How many holidays do I get?"].expect_found is True
+    assert by_question["How many holidays do I get?"].pages == {("company_handbook.pdf", 1)}
+    assert by_question["Who won the cricket world cup?"].expect_found is False
+    for c in cases:  # answerable cases name a page; "not found" cases must not
+        assert bool(c.pages) == c.expect_found
+    assert sum(not c.expect_found for c in cases) >= 2   # guards against over-stretched synonyms
 
 
 # ---------- end to end with a fake model ----------
