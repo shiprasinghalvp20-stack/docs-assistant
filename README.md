@@ -89,14 +89,10 @@ curl -X POST http://127.0.0.1:8000/ask -H "Content-Type: application/json"      
 
 ## Screenshots
 
-<!-- Take these from the running UI (see docs/screenshots/README.md), save them in
-     docs/screenshots/, then remove the comment markers around the two image lines below. -->
-<!--
 ![Chat: answer with citation and sources](docs/screenshots/ui-chat.png)
 ![Sidebar: upload status and indexed files](docs/screenshots/ui-upload.png)
--->
 
-*Screenshots coming soon. See [docs/screenshots/README.md](docs/screenshots/README.md).*
+How to retake them: [docs/screenshots/README.md](docs/screenshots/README.md).
 
 ## Web UI (Streamlit)
 
