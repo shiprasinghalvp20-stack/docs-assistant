@@ -112,3 +112,82 @@ def test_delete_document_unknown_raises(store, tmp_path):
 
     with pytest.raises(DocumentNotFoundError):
         delete_document("missing.pdf", store, tmp_path)
+
+
+# ---------- contextual headers + index version (step 12) ----------
+
+from app.services.ingestion import INDEX_VERSION, is_outdated, reindex_outdated  # noqa: E402
+
+
+def test_chunks_are_embedded_with_header_but_stored_as_original(store, fake_embeddings):
+    ingest_pdf(SAMPLE_PDF, store, 200, 40)
+    stored = store.get_chunks("company_handbook.pdf")
+    assert fake_embeddings.embedded[0] == (
+        "company handbook › Example Corp Employee Handbook - Leave Policy\n" + stored[0].page_content)
+    assert not stored[0].page_content.startswith("company handbook")
+    assert {d.metadata["index_version"] for d in stored} == {INDEX_VERSION}
+    assert stored[1].metadata["section"] == "Example Corp Employee Handbook - Leave Policy"
+
+
+def _store_as_legacy(store, path):
+    """Index a file the pre-step-12 way: plain text embedded, no index_version recorded."""
+    from app.services.chunker import chunk_documents
+    from app.services.pdf_loader import load_pdf
+
+    store.add_chunks(chunk_documents(load_pdf(path), 200, 40),
+                     {"file_hash": file_sha256(path), "chunk_size": 200, "chunk_overlap": 40})
+
+
+def test_older_index_version_is_reindexed_on_next_ingest(store, fake_embeddings):
+    _store_as_legacy(store, SAMPLE_PDF)
+    assert store.get_index_info("company_handbook.pdf")["index_version"] is None
+
+    result = ingest_pdf(SAMPLE_PDF, store, 200, 40)
+
+    assert result.status == "replaced"                      # same bytes, but re-embedded
+    assert store.count() == 6
+    assert store.get_index_info("company_handbook.pdf")["index_version"] == INDEX_VERSION
+    assert ingest_pdf(SAMPLE_PDF, store, 200, 40).status == "unchanged"   # and only once
+
+
+@pytest.mark.parametrize("info, outdated", [
+    (None, False),                                                              # not indexed
+    ({"index_version": INDEX_VERSION, "chunk_size": 200, "chunk_overlap": 40}, False),
+    ({"index_version": None, "chunk_size": 200, "chunk_overlap": 40}, True),    # pre-step-12
+    ({"index_version": INDEX_VERSION - 1, "chunk_size": 200, "chunk_overlap": 40}, True),
+    ({"index_version": INDEX_VERSION, "chunk_size": 800, "chunk_overlap": 120}, True),  # settings
+])
+def test_is_outdated(info, outdated):
+    assert is_outdated(info, 200, 40) is outdated
+
+
+@pytest.fixture
+def default_chunking(monkeypatch):
+    from app.core.config import get_settings
+
+    monkeypatch.setenv("CHUNK_SIZE", "200")
+    monkeypatch.setenv("CHUNK_OVERLAP", "40")
+    get_settings.cache_clear()
+    yield
+    get_settings.cache_clear()
+
+
+def test_reindex_outdated_upgrades_files_from_their_saved_copies(store, tmp_path, default_chunking, caplog):
+    uploads = tmp_path / "uploads"
+    uploads.mkdir()
+    legacy = Path(shutil.copy(SAMPLE_PDF, uploads / "legacy.pdf"))
+    current = Path(shutil.copy(SAMPLE_PDF, uploads / "current.pdf"))
+    orphan = Path(shutil.copy(SAMPLE_PDF, tmp_path / "orphan.pdf"))   # NOT in the upload folder
+    _store_as_legacy(store, legacy)
+    _store_as_legacy(store, orphan)
+    ingest_pdf(current, store)
+
+    results = reindex_outdated(store, uploads)
+
+    assert [(r.source, r.status) for r in results] == [("legacy.pdf", "replaced")]
+    assert store.get_index_info("legacy.pdf")["index_version"] == INDEX_VERSION
+    assert store.get_index_info("current.pdf")["index_version"] == INDEX_VERSION   # untouched
+    assert store.get_index_info("orphan.pdf")["index_version"] is None            # kept as is
+    assert store.count_source("orphan.pdf") == 6                                   # still searchable
+    assert "orphan.pdf is outdated but its saved copy is missing" in caplog.text
+    assert reindex_outdated(store, uploads) == []                                  # idempotent

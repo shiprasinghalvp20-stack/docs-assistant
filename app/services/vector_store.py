@@ -51,19 +51,30 @@ class VectorStore:
 
     # ---------- write ----------
 
-    def add_chunks(self, chunks: list[Document], extra_metadata: dict | None = None) -> int:
+    def add_chunks(
+        self,
+        chunks: list[Document],
+        extra_metadata: dict | None = None,
+        embedding_texts: list[str] | None = None,
+    ) -> int:
         """Embed chunks and upsert them, using each chunk's `chunk_id` as its database id.
 
         Upsert = insert, or overwrite if the id already exists -> the same chunk is never
         stored twice. Returns the number of chunks written.
+        embedding_texts: what to embed instead of each chunk's text (e.g. with a contextual
+        header). The STORED text - returned by search and shown to users - is always the
+        chunk's own page_content.
         """
+        if embedding_texts is not None and len(embedding_texts) != len(chunks):
+            raise ValueError("embedding_texts must have one entry per chunk.")
         extra = extra_metadata or {}
         for start in range(0, len(chunks), BATCH_SIZE):
             batch = chunks[start : start + BATCH_SIZE]
             texts = [c.page_content for c in batch]
+            to_embed = embedding_texts[start : start + BATCH_SIZE] if embedding_texts is not None else texts
             self._collection.upsert(
                 ids=[c.metadata["chunk_id"] for c in batch],
-                embeddings=self.embeddings.embed_documents(texts),
+                embeddings=self.embeddings.embed_documents(to_embed),
                 documents=texts,
                 metadatas=[{**c.metadata, **extra} for c in batch],
             )
@@ -111,12 +122,13 @@ class VectorStore:
         return len(self._collection.get(where={"source": source}, include=[])["ids"])
 
     def get_index_info(self, source: str) -> dict | None:
-        """How a file was indexed: {file_hash, chunk_size, chunk_overlap}, or None if absent."""
+        """How a file was indexed: {file_hash, chunk_size, chunk_overlap, index_version},
+        or None if absent. index_version is None for chunks stored before versions existed."""
         result = self._collection.get(where={"source": source}, limit=1, include=["metadatas"])
         if not result["ids"]:
             return None
         meta = result["metadatas"][0]
-        return {k: meta.get(k) for k in ("file_hash", "chunk_size", "chunk_overlap")}
+        return {k: meta.get(k) for k in ("file_hash", "chunk_size", "chunk_overlap", "index_version")}
 
     def list_sources(self) -> list[str]:
         """Names of all indexed files."""

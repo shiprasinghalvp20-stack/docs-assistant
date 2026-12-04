@@ -3,14 +3,15 @@ from pathlib import Path
 import pytest
 
 from app.evaluation import (
-    AnswerCase, EvalQuestion, QuestionRun, check_answer, evaluate_chunk_configs, format_table, hit_rate,
-    load_answer_cases, load_dataset, mrr, rejection_rate, score, score_gap,
+    AnswerCase, ChunkRun, EvalQuestion, QuestionRun, answer_metrics, check_answer, chunk_metrics,
+    evaluate_chunk_configs, format_table, hit_rate, load_answer_cases, load_dataset, mrr, rejection_rate,
+    score, score_gap,
 )
 from app.services.generation import NOT_FOUND_MESSAGE, Answer, Citation
 from app.services.pdf_loader import load_pdf
 from tests.fakes import BagOfWordsEmbeddings
 
-DATASET = Path(__file__).resolve().parent.parent / "eval" / "handbook_questions.json"
+DATASET = Path(__file__).resolve().parent.parent / "eval" / "retrieval_questions.json"
 ANSWER_DATASET = DATASET.with_name("answer_questions.json")
 
 
@@ -173,9 +174,76 @@ def test_evaluate_chunk_configs_runs_every_question_per_setting():
     documents, questions = load_dataset(DATASET)
     results = evaluate_chunk_configs(documents, questions, BagOfWordsEmbeddings(), "bow-model",
                                      chunk_configs=[(200, 40), (800, 120)], max_k=2)
-    assert [(r.chunk_size, r.num_chunks) for r in results] == [(200, 6), (800, 3)]
+    assert [(r.chunk_size, r.num_chunks) for r in results] == [(200, 6 + 11), (800, 3 + 4)]  # handbook + resume
     for r in results:
         assert len(r.runs) == len(questions)
         assert all(len(x.results) <= 2 for x in r.runs)
         scores = [s for x in r.runs for _, _, s in x.results]
         assert all(-1.0 <= s <= 1.0001 for s in scores)
+
+
+# ---------- chunk-level metrics + resume questions (step 12) ----------
+
+from app.services.chunker import chunk_documents  # noqa: E402
+
+
+def crun(category="answerable", evidence=("24 days",), *results, group="hb"):
+    return ChunkRun(EvalQuestion("x", "q", category, frozenset(), group, tuple(evidence)), list(results))
+
+
+def test_evidence_match_ignores_line_wraps_and_case():
+    run_ = crun("answerable", ["24 days of paid"], ("Sick leave", 0.5), ("receives 24 DAYS\nof paid leave", 0.4))
+    assert run_.evidence_rank(k=4, min_score=0.25) == 2
+    assert run_.evidence_score() == 0.4
+    assert run_.evidence_rank(k=1, min_score=0.25) is None     # outside top-k
+    assert run_.evidence_rank(k=4, min_score=0.45) is None     # below the threshold
+
+
+def test_chunk_metrics():
+    runs = [crun("answerable", ["a"], ("a", 0.6)),                 # rank 1
+            crun("answerable", ["b"], ("x", 0.5), ("b", 0.3)),     # rank 2
+            crun("answerable", ["c"], ("c", 0.1)),                 # below threshold -> miss
+            crun("off_topic", [], ("x", 0.2)),                     # rejected
+            crun("unanswerable", [], ("x", 0.3))]                  # gets through
+    m = chunk_metrics(runs, k=4, min_score=0.25)
+    assert m["hit_rate"] == 2 / 3
+    assert m["mrr"] == (1 + 1 / 2) / 3
+    assert (m["off_topic_rejected"], m["unanswerable_rejected"]) == (1.0, 0.0)
+    assert (m["weakest_evidence"], m["strongest_off_topic"]) == (0.1, 0.2)
+
+
+def test_answer_metrics():
+    yes = AnswerCase("a", "q", True, frozenset())
+    no = AnswerCase("n", "q", False, frozenset())
+    m = answer_metrics([(yes, []), (yes, ["missing '24'"]), (no, [])])
+    assert m == {"answer_runs": 2, "answer_correct": 0.5, "not_found_runs": 1, "not_found_correct": 1.0}
+
+
+def test_every_evidence_phrase_exists_in_a_real_chunk():
+    """A typo in an evidence phrase would show up as a retrieval 'miss' - catch it here."""
+    documents, questions = load_dataset(DATASET)
+    chunks = [" ".join(c.page_content.split()).lower()
+              for doc in documents for c in chunk_documents(load_pdf(doc), 200, 40)]
+    for x in questions:
+        assert bool(x.evidence) == (x.category == "answerable"), x.id
+        for phrase in x.evidence:
+            assert any(phrase.lower() in c for c in chunks), f"{x.id}: {phrase!r} is in no chunk"
+
+
+def test_both_documents_have_their_own_questions():
+    documents, questions = load_dataset(DATASET)
+    assert {d.name for d in documents} == {"company_handbook.pdf", "kavya_raman_resume.pdf"}
+    by_group = {g: [x for x in questions if x.group == g] for g in ("handbook", "resume")}
+    assert {x.group for x in questions} == {"handbook", "resume"}
+    for group in by_group.values():
+        assert {x.category for x in group} == {"answerable", "off_topic", "unanswerable"}
+    texts = {x.question for x in by_group["handbook"]}
+    assert {"How many holidays do I get?", "Who won the cricket world cup?"} <= texts
+    assert "whats the role of kavya" in {x.question for x in by_group["resume"]}
+
+
+def test_answer_set_covers_the_resume():
+    _, cases = load_answer_cases(ANSWER_DATASET)
+    resume = [c for c in cases if c.group == "resume"]
+    assert sum(c.expect_found for c in resume) >= 5 and sum(not c.expect_found for c in resume) >= 1
+    assert all(c.pages == {("kavya_raman_resume.pdf", 1)} for c in resume if c.expect_found)

@@ -1,0 +1,722 @@
+{
+  "label": "baseline",
+  "date": "2026-12-04",
+  "settings": {
+    "chunk_size": 200,
+    "chunk_overlap": 40,
+    "top_k": 4,
+    "min_score": 0.25,
+    "embedding_model": "sentence-transformers/all-MiniLM-L6-v2",
+    "index_version": 1,
+    "llm": "gemini-3.5-flash-lite",
+    "repeat": 2
+  },
+  "retrieval": {
+    "handbook": {
+      "questions": 39,
+      "hit_rate": 1.0,
+      "mrr": 1.0,
+      "off_topic_rejected": 1.0,
+      "unanswerable_rejected": 0.5,
+      "weakest_evidence": 0.3089,
+      "strongest_off_topic": 0.2078
+    },
+    "resume": {
+      "questions": 11,
+      "hit_rate": 0.3333333333333333,
+      "mrr": 0.2777777777777778,
+      "off_topic_rejected": 1.0,
+      "unanswerable_rejected": 0.0,
+      "weakest_evidence": -0.0068,
+      "strongest_off_topic": 0.1593
+    }
+  },
+  "answers": {
+    "handbook": {
+      "answer_runs": 10,
+      "answer_correct": 1.0,
+      "not_found_runs": 6,
+      "not_found_correct": 1.0
+    },
+    "resume": {
+      "answer_runs": 14,
+      "answer_correct": 0.42857142857142855,
+      "not_found_runs": 4,
+      "not_found_correct": 1.0
+    }
+  },
+  "questions": [
+    {
+      "id": "a01",
+      "group": "handbook",
+      "category": "answerable",
+      "question": "How many vacation days are employees entitled to each year?",
+      "rank": 1,
+      "evidence_score": 0.5947,
+      "top_score": 0.5947
+    },
+    {
+      "id": "a02",
+      "group": "handbook",
+      "category": "answerable",
+      "question": "What is the annual leave allowance?",
+      "rank": 1,
+      "evidence_score": 0.5475,
+      "top_score": 0.5475
+    },
+    {
+      "id": "a03",
+      "group": "handbook",
+      "category": "answerable",
+      "question": "Can I roll over leave I didn't use to next year?",
+      "rank": 1,
+      "evidence_score": 0.3089,
+      "top_score": 0.3089
+    },
+    {
+      "id": "a04",
+      "group": "handbook",
+      "category": "answerable",
+      "question": "How many unused leave days can be carried forward?",
+      "rank": 1,
+      "evidence_score": 0.7023,
+      "top_score": 0.7023
+    },
+    {
+      "id": "a05",
+      "group": "handbook",
+      "category": "answerable",
+      "question": "How much paid sick leave do we get?",
+      "rank": 1,
+      "evidence_score": 0.686,
+      "top_score": 0.686
+    },
+    {
+      "id": "a06",
+      "group": "handbook",
+      "category": "answerable",
+      "question": "When is a medical certificate required?",
+      "rank": 1,
+      "evidence_score": 0.3735,
+      "top_score": 0.3735
+    },
+    {
+      "id": "a07",
+      "group": "handbook",
+      "category": "answerable",
+      "question": "Do I need a doctor's certificate if I'm ill for three days?",
+      "rank": 1,
+      "evidence_score": 0.54,
+      "top_score": 0.54
+    },
+    {
+      "id": "a08",
+      "group": "handbook",
+      "category": "answerable",
+      "question": "time off policy",
+      "rank": 1,
+      "evidence_score": 0.4305,
+      "top_score": 0.4305
+    },
+    {
+      "id": "a09",
+      "group": "handbook",
+      "category": "answerable",
+      "question": "How many days a week can I work remotely?",
+      "rank": 1,
+      "evidence_score": 0.7306,
+      "top_score": 0.7306
+    },
+    {
+      "id": "a10",
+      "group": "handbook",
+      "category": "answerable",
+      "question": "Is working from home allowed?",
+      "rank": 1,
+      "evidence_score": 0.4099,
+      "top_score": 0.4099
+    },
+    {
+      "id": "a11",
+      "group": "handbook",
+      "category": "answerable",
+      "question": "Do I need my manager's permission to work from home?",
+      "rank": 1,
+      "evidence_score": 0.3767,
+      "top_score": 0.3767
+    },
+    {
+      "id": "a12",
+      "group": "handbook",
+      "category": "answerable",
+      "question": "Must I use a VPN when working outside the office?",
+      "rank": 1,
+      "evidence_score": 0.5658,
+      "top_score": 0.5658
+    },
+    {
+      "id": "a13",
+      "group": "handbook",
+      "category": "answerable",
+      "question": "What are the core collaboration hours?",
+      "rank": 1,
+      "evidence_score": 0.7582,
+      "top_score": 0.7582
+    },
+    {
+      "id": "a14",
+      "group": "handbook",
+      "category": "answerable",
+      "question": "When do I have to be available on chat?",
+      "rank": 1,
+      "evidence_score": 0.514,
+      "top_score": 0.514
+    },
+    {
+      "id": "a15",
+      "group": "handbook",
+      "category": "answerable",
+      "question": "remote work rules",
+      "rank": 1,
+      "evidence_score": 0.6058,
+      "top_score": 0.6058
+    },
+    {
+      "id": "a16",
+      "group": "handbook",
+      "category": "answerable",
+      "question": "Can I work from my house on Fridays?",
+      "rank": 1,
+      "evidence_score": 0.4053,
+      "top_score": 0.4053
+    },
+    {
+      "id": "a17",
+      "group": "handbook",
+      "category": "answerable",
+      "question": "What is the deadline for submitting expense claims?",
+      "rank": 1,
+      "evidence_score": 0.5387,
+      "top_score": 0.5387
+    },
+    {
+      "id": "a18",
+      "group": "handbook",
+      "category": "answerable",
+      "question": "Do I need receipts to get reimbursed?",
+      "rank": 1,
+      "evidence_score": 0.5143,
+      "top_score": 0.5143
+    },
+    {
+      "id": "a19",
+      "group": "handbook",
+      "category": "answerable",
+      "question": "How much can I spend on food per day on a business trip?",
+      "rank": 1,
+      "evidence_score": 0.4123,
+      "top_score": 0.4123
+    },
+    {
+      "id": "a20",
+      "group": "handbook",
+      "category": "answerable",
+      "question": "Who must approve a large expense claim?",
+      "rank": 1,
+      "evidence_score": 0.5133,
+      "top_score": 0.5133
+    },
+    {
+      "id": "a21",
+      "group": "handbook",
+      "category": "answerable",
+      "question": "What happens if my claim is above 25,000 rupees?",
+      "rank": 1,
+      "evidence_score": 0.6636,
+      "top_score": 0.6636
+    },
+    {
+      "id": "a22",
+      "group": "handbook",
+      "category": "answerable",
+      "question": "How do I get reimbursed for travel costs?",
+      "rank": 1,
+      "evidence_score": 0.5211,
+      "top_score": 0.5211
+    },
+    {
+      "id": "a23",
+      "group": "handbook",
+      "category": "answerable",
+      "question": "daily food allowance",
+      "rank": 1,
+      "evidence_score": 0.378,
+      "top_score": 0.378
+    },
+    {
+      "id": "a24",
+      "group": "handbook",
+      "category": "answerable",
+      "question": "How long after buying something can I claim the money back?",
+      "rank": 1,
+      "evidence_score": 0.4717,
+      "top_score": 0.4717
+    },
+    {
+      "id": "a25",
+      "group": "handbook",
+      "category": "answerable",
+      "question": "How many holidays do I get?",
+      "rank": 1,
+      "evidence_score": 0.3471,
+      "top_score": 0.3471
+    },
+    {
+      "id": "o01",
+      "group": "handbook",
+      "category": "off_topic",
+      "question": "Who won the cricket world cup?",
+      "rank": null,
+      "evidence_score": null,
+      "top_score": 0.147
+    },
+    {
+      "id": "o02",
+      "group": "handbook",
+      "category": "off_topic",
+      "question": "What is the capital of Japan?",
+      "rank": null,
+      "evidence_score": null,
+      "top_score": 0.0872
+    },
+    {
+      "id": "o03",
+      "group": "handbook",
+      "category": "off_topic",
+      "question": "How do I cook pasta?",
+      "rank": null,
+      "evidence_score": null,
+      "top_score": 0.0952
+    },
+    {
+      "id": "o04",
+      "group": "handbook",
+      "category": "off_topic",
+      "question": "What will the weather be like tomorrow?",
+      "rank": null,
+      "evidence_score": null,
+      "top_score": 0.1137
+    },
+    {
+      "id": "o05",
+      "group": "handbook",
+      "category": "off_topic",
+      "question": "Explain quantum computing in simple terms.",
+      "rank": null,
+      "evidence_score": null,
+      "top_score": 0.2078
+    },
+    {
+      "id": "o06",
+      "group": "handbook",
+      "category": "off_topic",
+      "question": "Write a poem about the sea.",
+      "rank": null,
+      "evidence_score": null,
+      "top_score": 0.1585
+    },
+    {
+      "id": "o07",
+      "group": "handbook",
+      "category": "off_topic",
+      "question": "What is Apple's stock price?",
+      "rank": null,
+      "evidence_score": null,
+      "top_score": 0.1708
+    },
+    {
+      "id": "o08",
+      "group": "handbook",
+      "category": "off_topic",
+      "question": "How do I reverse a list in Python?",
+      "rank": null,
+      "evidence_score": null,
+      "top_score": 0.0809
+    },
+    {
+      "id": "u01",
+      "group": "handbook",
+      "category": "unanswerable",
+      "question": "What is the maternity leave policy?",
+      "rank": null,
+      "evidence_score": null,
+      "top_score": 0.4338
+    },
+    {
+      "id": "u02",
+      "group": "handbook",
+      "category": "unanswerable",
+      "question": "Is there a dress code at the office?",
+      "rank": null,
+      "evidence_score": null,
+      "top_score": 0.1802
+    },
+    {
+      "id": "u03",
+      "group": "handbook",
+      "category": "unanswerable",
+      "question": "Does the company provide health insurance?",
+      "rank": null,
+      "evidence_score": null,
+      "top_score": 0.2784
+    },
+    {
+      "id": "u04",
+      "group": "handbook",
+      "category": "unanswerable",
+      "question": "Who is the CEO of Example Corp?",
+      "rank": null,
+      "evidence_score": null,
+      "top_score": 0.198
+    },
+    {
+      "id": "u05",
+      "group": "handbook",
+      "category": "unanswerable",
+      "question": "On which day of the month is salary paid?",
+      "rank": null,
+      "evidence_score": null,
+      "top_score": 0.3115
+    },
+    {
+      "id": "u06",
+      "group": "handbook",
+      "category": "unanswerable",
+      "question": "What is the office address?",
+      "rank": null,
+      "evidence_score": null,
+      "top_score": 0.182
+    },
+    {
+      "id": "r01",
+      "group": "resume",
+      "category": "answerable",
+      "question": "What is Kavya Raman's current role?",
+      "rank": null,
+      "evidence_score": 0.174,
+      "top_score": 0.6614
+    },
+    {
+      "id": "r02",
+      "group": "resume",
+      "category": "answerable",
+      "question": "whats the role of kavya",
+      "rank": null,
+      "evidence_score": -0.0068,
+      "top_score": 0.4103
+    },
+    {
+      "id": "r03",
+      "group": "resume",
+      "category": "answerable",
+      "question": "Which company does Kavya work for now?",
+      "rank": null,
+      "evidence_score": 0.2389,
+      "top_score": 0.5398
+    },
+    {
+      "id": "r04",
+      "group": "resume",
+      "category": "answerable",
+      "question": "How many years of experience does Kavya have?",
+      "rank": null,
+      "evidence_score": 0.172,
+      "top_score": 0.4304
+    },
+    {
+      "id": "r05",
+      "group": "resume",
+      "category": "answerable",
+      "question": "What is the HelpDesk Copilot project?",
+      "rank": 1,
+      "evidence_score": 0.6379,
+      "top_score": 0.6379
+    },
+    {
+      "id": "r06",
+      "group": "resume",
+      "category": "answerable",
+      "question": "Which of Kavya's projects used OCR?",
+      "rank": 2,
+      "evidence_score": 0.3685,
+      "top_score": 0.377
+    },
+    {
+      "id": "r07",
+      "group": "resume",
+      "category": "answerable",
+      "question": "What programming languages does Kavya know?",
+      "rank": 1,
+      "evidence_score": 0.5192,
+      "top_score": 0.5192
+    },
+    {
+      "id": "r08",
+      "group": "resume",
+      "category": "answerable",
+      "question": "What did Kavya achieve at Contoso?",
+      "rank": null,
+      "evidence_score": 0.0878,
+      "top_score": 0.3253
+    },
+    {
+      "id": "r09",
+      "group": "resume",
+      "category": "answerable",
+      "question": "How big is the team Kavya leads?",
+      "rank": null,
+      "evidence_score": 0.0896,
+      "top_score": 0.2979
+    },
+    {
+      "id": "r10",
+      "group": "resume",
+      "category": "off_topic",
+      "question": "What is the best way to train for a marathon?",
+      "rank": null,
+      "evidence_score": null,
+      "top_score": 0.1593
+    },
+    {
+      "id": "r11",
+      "group": "resume",
+      "category": "unanswerable",
+      "question": "What salary does Kavya expect?",
+      "rank": null,
+      "evidence_score": null,
+      "top_score": 0.4342
+    }
+  ],
+  "answer_details": [
+    {
+      "id": "s01",
+      "group": "handbook",
+      "answer": "You receive 24 days of paid annual leave per calendar year [company_handbook.pdf, p.1].",
+      "problems": []
+    },
+    {
+      "id": "s01",
+      "group": "handbook",
+      "answer": "Every full-time employee receives 24 days of paid annual leave per calendar year [company_handbook.pdf, p.1].",
+      "problems": []
+    },
+    {
+      "id": "s02",
+      "group": "handbook",
+      "answer": "You receive 24 days of paid annual leave per calendar year [company_handbook.pdf, p.1].",
+      "problems": []
+    },
+    {
+      "id": "s02",
+      "group": "handbook",
+      "answer": "Every full-time employee receives 24 days of paid annual leave per calendar year [company_handbook.pdf, p.1].",
+      "problems": []
+    },
+    {
+      "id": "s03",
+      "group": "handbook",
+      "answer": "You receive 24 days of paid annual leave per calendar year [company_handbook.pdf, p.1]. You can carry forward up to 5 unused days to the next year [company_handbook.pdf, p.1].",
+      "problems": []
+    },
+    {
+      "id": "s03",
+      "group": "handbook",
+      "answer": "You receive 24 days of paid annual leave per calendar year [company_handbook.pdf, p.1]. Up to 5 unused days can be carried forward to the next year [company_handbook.pdf, p.1].",
+      "problems": []
+    },
+    {
+      "id": "s04",
+      "group": "handbook",
+      "answer": "Full-time employees receive 24 days of paid annual leave per calendar year [company_handbook.pdf, p.1]. Additionally, employees receive 10 days of paid sick leave [company_handbook.pdf, p.1].",
+      "problems": []
+    },
+    {
+      "id": "s04",
+      "group": "handbook",
+      "answer": "Full-time employees receive 24 days of paid annual leave per calendar year [company_handbook.pdf, p.1]. Additionally, employees receive 10 days of paid sick leave [company_handbook.pdf, p.1].",
+      "problems": []
+    },
+    {
+      "id": "s05",
+      "group": "handbook",
+      "answer": "Yes, you can work remotely (work from home) for up to 3 days per week with your manager's approval, provided you use the company VPN [company_handbook.pdf, p.2].",
+      "problems": []
+    },
+    {
+      "id": "s05",
+      "group": "handbook",
+      "answer": "Yes, you can work remotely (work from home) up to 3 days per week with your manager's approval, provided you use the company VPN [company_handbook.pdf, p.2].",
+      "problems": []
+    },
+    {
+      "id": "n01",
+      "group": "handbook",
+      "answer": "I couldn't find this in the documents.",
+      "problems": []
+    },
+    {
+      "id": "n01",
+      "group": "handbook",
+      "answer": "I couldn't find this in the documents.",
+      "problems": []
+    },
+    {
+      "id": "n02",
+      "group": "handbook",
+      "answer": "I couldn't find this in the documents.",
+      "problems": []
+    },
+    {
+      "id": "n02",
+      "group": "handbook",
+      "answer": "I couldn't find this in the documents.",
+      "problems": []
+    },
+    {
+      "id": "n03",
+      "group": "handbook",
+      "answer": "I couldn't find this in the documents.",
+      "problems": []
+    },
+    {
+      "id": "n03",
+      "group": "handbook",
+      "answer": "I couldn't find this in the documents.",
+      "problems": []
+    },
+    {
+      "id": "r01",
+      "group": "resume",
+      "answer": "Kavya Raman's current role is Machine Learning Engineer [kavya_raman_resume.pdf, p.1].",
+      "problems": [
+        "missing 'Senior Machine Learning Engineer'"
+      ]
+    },
+    {
+      "id": "r01",
+      "group": "resume",
+      "answer": "Kavya Raman's current role is Machine Learning Engineer [kavya_raman_resume.pdf, p.1].",
+      "problems": [
+        "missing 'Senior Machine Learning Engineer'"
+      ]
+    },
+    {
+      "id": "r02",
+      "group": "resume",
+      "answer": "Kavya's role is a Machine Learning Engineer [kavya_raman_resume.pdf, p.1].",
+      "problems": []
+    },
+    {
+      "id": "r02",
+      "group": "resume",
+      "answer": "Kavya Raman is a Machine Learning Engineer [kavya_raman_resume.pdf, p.1].",
+      "problems": []
+    },
+    {
+      "id": "r03",
+      "group": "resume",
+      "answer": "I couldn't find this in the documents.",
+      "problems": [
+        "said 'not found' although the documents answer it"
+      ]
+    },
+    {
+      "id": "r03",
+      "group": "resume",
+      "answer": "I couldn't find this in the documents.",
+      "problems": [
+        "said 'not found' although the documents answer it"
+      ]
+    },
+    {
+      "id": "r04",
+      "group": "resume",
+      "answer": "I couldn't find this in the documents.",
+      "problems": [
+        "said 'not found' although the documents answer it"
+      ]
+    },
+    {
+      "id": "r04",
+      "group": "resume",
+      "answer": "I couldn't find this in the documents.",
+      "problems": [
+        "said 'not found' although the documents answer it"
+      ]
+    },
+    {
+      "id": "r05",
+      "group": "resume",
+      "answer": "HelpDesk Copilot is a RAG chatbot designed to answer IT support questions using 3,000 internal articles, complete with citations to the source articles [kavya_raman_resume.pdf, p.1].",
+      "problems": []
+    },
+    {
+      "id": "r05",
+      "group": "resume",
+      "answer": "HelpDesk Copilot is a RAG chatbot designed to answer IT support questions using 3,000 internal articles, complete with citations to the source articles [kavya_raman_resume.pdf, p.1].",
+      "problems": []
+    },
+    {
+      "id": "r07",
+      "group": "resume",
+      "answer": "Kavya knows Python, SQL, and Go [kavya_raman_resume.pdf, p.1].",
+      "problems": []
+    },
+    {
+      "id": "r07",
+      "group": "resume",
+      "answer": "Kavya knows Python, SQL, and Go [kavya_raman_resume.pdf, p.1].",
+      "problems": []
+    },
+    {
+      "id": "r08",
+      "group": "resume",
+      "answer": "I couldn't find this in the documents.",
+      "problems": [
+        "said 'not found' although the documents answer it"
+      ]
+    },
+    {
+      "id": "r08",
+      "group": "resume",
+      "answer": "I couldn't find this in the documents.",
+      "problems": [
+        "said 'not found' although the documents answer it"
+      ]
+    },
+    {
+      "id": "r10",
+      "group": "resume",
+      "answer": "I couldn't find this in the documents.",
+      "problems": []
+    },
+    {
+      "id": "r10",
+      "group": "resume",
+      "answer": "I couldn't find this in the documents.",
+      "problems": []
+    },
+    {
+      "id": "r11",
+      "group": "resume",
+      "answer": "I couldn't find this in the documents.",
+      "problems": []
+    },
+    {
+      "id": "r11",
+      "group": "resume",
+      "answer": "I couldn't find this in the documents.",
+      "problems": []
+    }
+  ]
+}

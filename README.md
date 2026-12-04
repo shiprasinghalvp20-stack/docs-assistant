@@ -41,8 +41,8 @@ app/
 tests/                 pytest tests (fake embeddings + fake LLM, no network)
 eval/                  labelled questions + retrieval and answer evaluation scripts (see eval/README.md)
 ui/                    Streamlit chat UI (app.py) + API client (api_client.py) + its Dockerfile
-scripts/               helper scripts (make_sample_pdf.py)
-samples/               small fictional PDF for demos and tests
+scripts/               helper scripts (make_sample_pdf.py, make_sample_resume.py)
+samples/               small fictional PDFs (handbook + resume) for demos, tests and evaluation
 data/                  uploads + vector DB at runtime (git-ignored)
 Dockerfile, docker-compose.yml, .dockerignore
 requirements.txt       runtime dependencies (used by the Docker image)
@@ -177,6 +177,21 @@ python -m app.services.ingestion samples/company_handbook.pdf
 
 Vectors are saved in `data/chroma`. Re-running on an unchanged file is skipped;
 a changed file with the same name replaces its old chunks.
+
+**Contextual chunk headers.** Each chunk is *embedded* with a header line,
+`document name › section heading`, but *stored and shown* as its original text:
+
+```
+embedded:  kavya raman resume › WORK EXPERIENCE › Senior Machine Learning Engineer, Northwind Analytics | Jan 2023 - Present
+           - Leads a team of 4 engineers building the company's internal document search platform.
+shown:     - Leads a team of 4 engineers building the company's internal document search platform.
+```
+
+Headings are detected from the shape of each line: ALL CAPS lines are level 1 and Title Case
+lines are level 2. A heading stays in force across later pages until the next one. The chunker
+preview prints each chunk's section. Every chunk records an `index_version` (currently 2). When
+the API starts, any file indexed with an older version or other chunk settings is re-indexed from
+its saved copy in `data/uploads`, so nobody has to re-upload anything.
 The first run downloads the embedding model (~90 MB) once; after that it loads offline.
 
 ## Search the indexed documents
@@ -215,6 +230,30 @@ python -m eval.run_answer_eval
 Checks the final **answers** with the real LLM: synonyms such as "holidays" must be answered from the
 annual-leave text, and off-topic questions must still get "not found". This uses your API quota, so it is opt-in.
 
+```bash
+python -m eval.run_report --save eval/results/my_run.json     # per document: hit rate, answers, not-found
+python -m eval.run_report --compare eval/results/baseline.json eval/results/headers.json
+```
+
+### Step 12 results: contextual chunk headers
+
+The eval set covers the sample handbook and a **fictional** resume (`samples/kavya_raman_resume.pdf`).
+"Right chunk" means a retrieved chunk above `MIN_SCORE` contains the answer's evidence phrase.
+Answers are from gemini-3.5-flash-lite, each case asked twice. Settings are unchanged
+(200/40 chunks, `TOP_K=4`, `MIN_SCORE=0.25`).
+
+| Metric | Handbook before → after | Resume before → after |
+|---|---|---|
+| Right-chunk hit rate | 100% → 100% | **33% → 78%** |
+| Right-chunk MRR | 1.000 → 0.960 | 0.278 → 0.648 |
+| Answer correctness (LLM) | 100% → 100% | **43% → 71%** |
+| Not-found accuracy (LLM) | 100% → 100% | 100% → 100% |
+| Off-topic rejected by retrieval | 100% → 100% | 100% → 100% |
+
+"whats the role of kavya" went from a miss (score −0.007) to rank 3 (0.374). The two resume
+questions still wrong are covered in [eval/README.md](eval/README.md), together with the
+recommendation to try `TOP_K=6`. That setting has **not** been changed.
+
 ## Test
 
 ```bash
@@ -234,3 +273,4 @@ pytest -v
 - [x] Step 9 – Evaluation (Hit Rate@k, MRR, off-topic rejection)
 - [x] Step 10 – Dockerfile + docker-compose (CPU-only, model baked in, volume, healthcheck)
 - [x] Step 11 – Streamlit chat UI (second Compose service)
+- [x] Step 12 – Contextual chunk headers + per-document evaluation (fictional resume, index version, auto re-index)

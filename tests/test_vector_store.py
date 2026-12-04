@@ -50,7 +50,32 @@ def test_get_chunks_returns_page_then_chunk_order(store):
 def test_index_info(store):
     assert store.get_index_info("a.pdf") is None
     store.add_chunks([chunk("a.pdf", 1, 0)], {"file_hash": "h1", "chunk_size": 800, "chunk_overlap": 120})
-    assert store.get_index_info("a.pdf") == {"file_hash": "h1", "chunk_size": 800, "chunk_overlap": 120}
+    # Chunks stored before step 12 have no index_version -> None (treated as outdated).
+    assert store.get_index_info("a.pdf") == {"file_hash": "h1", "chunk_size": 800, "chunk_overlap": 120,
+                                             "index_version": None}
+    store.add_chunks([chunk("b.pdf", 1, 0)], {"file_hash": "h2", "chunk_size": 200, "chunk_overlap": 40,
+                                              "index_version": 2})
+    assert store.get_index_info("b.pdf")["index_version"] == 2
+
+
+def test_embedding_texts_are_embedded_but_original_text_is_stored(store, fake_embeddings):
+    """Contextual headers change the VECTOR only; search results show the original text."""
+    with_header = "kavya resume › WORK EXPERIENCE\nLeads a team of 4 engineers."
+    store.add_chunks([chunk("a.pdf", 1, 0, "Leads a team of 4 engineers.")], embedding_texts=[with_header])
+    assert fake_embeddings.embedded == [with_header]
+    assert store.get_chunks("a.pdf")[0].page_content == "Leads a team of 4 engineers."
+    [(doc, _)] = store.search("team size", k=1)
+    assert doc.page_content == "Leads a team of 4 engineers."
+
+
+def test_without_embedding_texts_the_chunk_text_is_embedded(store, fake_embeddings):
+    store.add_chunks([chunk("a.pdf", 1, 0, "plain")])
+    assert fake_embeddings.embedded == ["plain"]
+
+
+def test_embedding_texts_must_match_chunks(store):
+    with pytest.raises(ValueError, match="one entry per chunk"):
+        store.add_chunks([chunk("a.pdf", 1, 0), chunk("a.pdf", 1, 1)], embedding_texts=["only one"])
 
 
 def test_large_batches_are_split(store, fake_embeddings, monkeypatch):

@@ -28,6 +28,8 @@ class EvalQuestion:
     question: str
     category: Category
     expected: frozenset[tuple[str, int]]   # {(file, page)}; empty for off_topic / unanswerable
+    group: str = ""                        # which document it's about, e.g. "handbook" / "resume"
+    evidence: tuple[str, ...] = ()         # a retrieved chunk containing one of these = right chunk
 
 
 @dataclass
@@ -62,6 +64,8 @@ def load_dataset(path: str | Path) -> tuple[list[Path], list[EvalQuestion]]:
             question=q["question"],
             category=q["category"],
             expected=frozenset((e["source"], e["page"]) for e in q["expected"]),
+            group=q.get("group", ""),
+            evidence=tuple(q.get("evidence", [])),
         )
         for q in data["questions"]
     ]
@@ -202,6 +206,7 @@ class AnswerCase:
     expect_found: bool                       # False -> must reply "not found"
     pages: frozenset[tuple[str, int]]        # an answer must cite at least one of these
     must_contain: tuple[str, ...] = ()       # facts the answer must state (case-insensitive)
+    group: str = ""
 
 
 def load_answer_cases(path: str | Path) -> tuple[list[Path], list[AnswerCase]]:
@@ -216,6 +221,7 @@ def load_answer_cases(path: str | Path) -> tuple[list[Path], list[AnswerCase]]:
             expect_found=c["expect_found"],
             pages=frozenset((p["source"], p["page"]) for p in c.get("pages", [])),
             must_contain=tuple(c.get("must_contain", [])),
+            group=c.get("group", ""),
         )
         for c in data["cases"]
     ]
@@ -235,3 +241,75 @@ def check_answer(case: AnswerCase, answer) -> list[str]:
     text = answer.answer.lower()
     problems += [f"missing {fact!r}" for fact in case.must_contain if fact.lower() not in text]
     return problems
+
+
+# ---------- chunk-level retrieval (step 12) ----------
+# Page-level hits can't tell a one-page resume's chunks apart. Here a hit means a kept chunk
+# CONTAINS one of the question's evidence phrases - the right chunk, not just the right page.
+
+def _norm(text: str) -> str:
+    return " ".join(text.split()).lower()   # PDF line wraps become single spaces
+
+
+@dataclass
+class ChunkRun:
+    """Ranked results for one question, before any threshold: [(chunk text, score)]."""
+    question: EvalQuestion
+    results: list[tuple[str, float]] = field(default_factory=list)
+
+    def is_evidence(self, text: str) -> bool:
+        return any(_norm(e) in _norm(text) for e in self.question.evidence)
+
+    def evidence_rank(self, k: int, min_score: float) -> int | None:
+        """1-based rank of the first kept chunk containing evidence, or None if missed."""
+        kept = [r for r in self.results[:k] if r[1] >= min_score]
+        return next((i for i, (text, _) in enumerate(kept, 1) if self.is_evidence(text)), None)
+
+    def evidence_score(self) -> float | None:
+        """Best score of any evidence chunk in the results (ignoring k and threshold)."""
+        return max((s for text, s in self.results if self.is_evidence(text)), default=None)
+
+    def top_score(self) -> float:
+        return self.results[0][1] if self.results else -1.0
+
+
+def run_chunk_questions(questions: list[EvalQuestion], store: VectorStore, max_k: int) -> list[ChunkRun]:
+    """Search every question once, without a threshold, keeping the chunk text."""
+    return [ChunkRun(q, [(d.page_content, round(s, 4)) for d, s in store.search(q.question, max_k)])
+            for q in questions]
+
+
+def chunk_metrics(runs: list[ChunkRun], k: int, min_score: float) -> dict[str, float | None]:
+    """Right-chunk hit rate and MRR, off-topic/unanswerable rejection, and the score gap."""
+    answerable = [r for r in runs if r.question.category == "answerable"]
+    off_topic = [r for r in runs if r.question.category == "off_topic"]
+    unanswerable = [r for r in runs if r.question.category == "unanswerable"]
+    ranks = [r.evidence_rank(k, min_score) for r in answerable]
+    evidence_scores = [r.evidence_score() for r in answerable]
+
+    def share(items, ok) -> float | None:
+        return sum(map(ok, items)) / len(items) if items else None
+
+    return {
+        "questions": len(runs),
+        "hit_rate": share(ranks, lambda rank: rank is not None),
+        "mrr": sum(1 / r for r in ranks if r) / len(ranks) if ranks else None,
+        "off_topic_rejected": share(off_topic, lambda r: r.top_score() < min_score),
+        "unanswerable_rejected": share(unanswerable, lambda r: r.top_score() < min_score),
+        # weakest right-chunk score vs strongest off-topic score: a MIN_SCORE between them
+        # keeps every right chunk and rejects every off-topic question.
+        "weakest_evidence": min((s for s in evidence_scores if s is not None), default=None),
+        "strongest_off_topic": max((r.top_score() for r in off_topic), default=None),
+    }
+
+
+def answer_metrics(results: list[tuple[AnswerCase, list[str]]]) -> dict[str, float | None]:
+    """Share of answerable cases answered correctly, and of 'not found' cases declined."""
+    answerable = [p for c, p in results if c.expect_found]
+    declines = [p for c, p in results if not c.expect_found]
+    return {
+        "answer_runs": len(answerable),
+        "answer_correct": sum(not p for p in answerable) / len(answerable) if answerable else None,
+        "not_found_runs": len(declines),
+        "not_found_correct": sum(not p for p in declines) / len(declines) if declines else None,
+    }

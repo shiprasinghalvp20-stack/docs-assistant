@@ -141,3 +141,82 @@ def test_sample_handbook_chunks_keep_correct_pages():
     assert any("medical certificate" in t for t in by_page[1])
     assert any("VPN" in t for t in by_page[2])
     assert any("25,000 require approval" in t for t in by_page[4])
+
+
+# ---------- section headings + contextual headers (step 12) ----------
+
+from app.services.chunker import contextual_text, document_name, find_headings, heading_level  # noqa: E402
+
+RESUME_PDF = SAMPLE_PDF.with_name("kavya_raman_resume.pdf")
+
+
+@pytest.mark.parametrize("line, level", [
+    ("WORK EXPERIENCE", 1),
+    ("SKILLS:", 1),                                       # trailing colon is fine
+    ("Remote Work Policy", 2),
+    ("Example Corp Employee Handbook - Leave Policy", 2),
+    ("Senior Machine Learning Engineer, Northwind Analytics | Jan 2023 - Present", 2),
+    ("Terms of Use", 2),                                  # small words may stay lower case
+    ("Every full-time employee receives 24 days of paid annual leave.", None),  # a sentence
+    ("days can be carried forward to the next year.", None),
+    ("- Leads a team of 4 engineers", None),              # bullet
+    ("Languages: Python, SQL, Go", None),                 # "Label: value" line
+    ("Claims above Rs.", None),                           # ends like a sentence
+    ("2023 - 2024", None),                                # mostly digits
+    ("A", None),                                          # too short
+    ("Kavya Raman " * 10, None),                          # too long for a heading
+])
+def test_heading_level(line, level):
+    assert heading_level(line) == level
+
+
+def test_find_headings_gives_offsets():
+    text = "LEAVE\nYou get 24 days.\nSick Leave\nTen days."
+    assert find_headings(text) == [(0, 1, "LEAVE"), (23, 2, "Sick Leave")]
+    assert text[23:].startswith("Sick Leave")
+
+
+def test_resume_chunks_get_the_section_they_start_in():
+    chunks = chunk_documents(load_pdf(RESUME_PDF), chunk_size=200, chunk_overlap=40)
+
+    def section_of(snippet):
+        return next(c.metadata["section"] for c in chunks if snippet in c.page_content)
+
+    # The bullets don't mention the employer - the section does.
+    assert section_of("Leads a team of 4 engineers") == (
+        "WORK EXPERIENCE › Senior Machine Learning Engineer, Northwind Analytics | Jan 2023 - Present")
+    assert section_of("Built a product recommendation model") == (
+        "WORK EXPERIENCE › Machine Learning Engineer, Contoso Ltd | Jul 2020 - Dec 2022")
+    assert section_of("6 years of experience") == "PROFESSIONAL SUMMARY"   # level 1 clears level 2
+    assert section_of("B.Tech in Computer Science").startswith("EDUCATION")
+
+
+def test_handbook_chunks_get_their_page_title():
+    chunks = chunk_documents(load_pdf(SAMPLE_PDF), chunk_size=200, chunk_overlap=40)
+    sections = {c.metadata["chunk_id"]: c.metadata["section"] for c in chunks}
+    assert sections["company_handbook.pdf::p1::c1"] == "Example Corp Employee Handbook - Leave Policy"
+    assert sections["company_handbook.pdf::p2::c1"] == "Remote Work Policy"
+
+
+def test_headings_carry_over_pages_but_not_documents():
+    docs = [page("SKILLS\nPython and SQL.", "cv.pdf", 1),
+            page("More text without any heading.", "cv.pdf", 2),
+            page("Text of another file.", "other.pdf", 1)]
+    chunks = chunk_documents(docs, chunk_size=200, chunk_overlap=40)
+    assert [c.metadata["section"] for c in chunks] == ["SKILLS", "SKILLS", ""]
+
+
+def test_contextual_text_adds_header_but_chunk_text_is_unchanged():
+    chunks = chunk_documents(load_pdf(RESUME_PDF), chunk_size=200, chunk_overlap=40)
+    bullet = next(c for c in chunks if "Leads a team of 4 engineers" in c.page_content)
+    embedded = contextual_text(bullet)
+    assert embedded == (
+        "kavya raman resume › WORK EXPERIENCE › Senior Machine Learning Engineer, Northwind Analytics"
+        " | Jan 2023 - Present\n" + bullet.page_content)
+    assert "kavya" not in bullet.page_content.lower()      # the stored text is the original
+
+
+def test_contextual_text_without_section_uses_document_name_only():
+    doc = Document(page_content="Hello.", metadata={"source": "Q3-report_final.pdf", "section": ""})
+    assert contextual_text(doc) == "Q3 report final\nHello."
+    assert document_name("company_handbook.pdf") == "company handbook"

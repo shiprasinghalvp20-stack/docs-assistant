@@ -11,7 +11,7 @@ from pathlib import Path
 from app.core.config import get_settings
 from app.evaluation import evaluate_chunk_configs, format_table, load_dataset, score, score_gap
 
-DEFAULT_DATASET = Path(__file__).resolve().parent / "handbook_questions.json"
+DEFAULT_DATASET = Path(__file__).resolve().parent / "retrieval_questions.json"
 
 
 def parse_pairs(text: str) -> list[tuple[int, int]]:

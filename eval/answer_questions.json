@@ -1,20 +1,26 @@
 {
-  "description": "Answer-level checks (real LLM). Catches the model being GIVEN the right excerpts but replying 'not found' because the question uses an everyday synonym (holidays / vacation / time off) for the document's term (annual leave) - and the opposite failure: stretching synonyms to answer a question the documents don't cover. s04 uses a phrasing that is NOT in the system prompt's synonym list, to check the rule generalises.",
-  "documents": ["samples/company_handbook.pdf"],
+  "description": "Answer-level checks (real LLM). Catches the model being GIVEN the right excerpts but replying 'not found' because the question uses an everyday synonym (holidays / vacation / time off) for the document's term (annual leave) - and the opposite failure: stretching synonyms to answer a question the documents don't cover. s04 uses a phrasing that is NOT in the system prompt's synonym list, to check the rule generalises. Resume cases (group 'resume') use the fictional samples/kavya_raman_resume.pdf; r02 is the casual phrasing that failed on a real resume before step 12.",
+  "documents": [
+    "samples/company_handbook.pdf",
+    "samples/kavya_raman_resume.pdf"
+  ],
   "cases": [
-    {"id": "s01", "question": "How many holidays do I get?", "expect_found": true,
-     "pages": [{"source": "company_handbook.pdf", "page": 1}], "must_contain": ["24"]},
-    {"id": "s02", "question": "How many days of annual leave do I get?", "expect_found": true,
-     "pages": [{"source": "company_handbook.pdf", "page": 1}], "must_contain": ["24"]},
-    {"id": "s03", "question": "How much vacation time do I get each year?", "expect_found": true,
-     "pages": [{"source": "company_handbook.pdf", "page": 1}], "must_contain": ["24"]},
-    {"id": "s04", "question": "How many paid days away from work am I allowed per year?", "expect_found": true,
-     "pages": [{"source": "company_handbook.pdf", "page": 1}], "must_contain": ["24"]},
-    {"id": "s05", "question": "Can I work from home?", "expect_found": true,
-     "pages": [{"source": "company_handbook.pdf", "page": 2}], "must_contain": ["3"]},
-
-    {"id": "n01", "question": "Who won the cricket world cup?", "expect_found": false},
-    {"id": "n02", "question": "What is the maternity leave policy?", "expect_found": false},
-    {"id": "n03", "question": "Does the company provide health insurance?", "expect_found": false}
+    {"id": "s01", "group": "handbook", "question": "How many holidays do I get?", "expect_found": true, "pages": [{"source": "company_handbook.pdf", "page": 1}], "must_contain": ["24"]},
+    {"id": "s02", "group": "handbook", "question": "How many days of annual leave do I get?", "expect_found": true, "pages": [{"source": "company_handbook.pdf", "page": 1}], "must_contain": ["24"]},
+    {"id": "s03", "group": "handbook", "question": "How much vacation time do I get each year?", "expect_found": true, "pages": [{"source": "company_handbook.pdf", "page": 1}], "must_contain": ["24"]},
+    {"id": "s04", "group": "handbook", "question": "How many paid days away from work am I allowed per year?", "expect_found": true, "pages": [{"source": "company_handbook.pdf", "page": 1}], "must_contain": ["24"]},
+    {"id": "s05", "group": "handbook", "question": "Can I work from home?", "expect_found": true, "pages": [{"source": "company_handbook.pdf", "page": 2}], "must_contain": ["3"]},
+    {"id": "n01", "group": "handbook", "question": "Who won the cricket world cup?", "expect_found": false},
+    {"id": "n02", "group": "handbook", "question": "What is the maternity leave policy?", "expect_found": false},
+    {"id": "n03", "group": "handbook", "question": "Does the company provide health insurance?", "expect_found": false},
+    {"id": "r01", "group": "resume", "question": "What is Kavya Raman's current role?", "expect_found": true, "pages": [{"source": "kavya_raman_resume.pdf", "page": 1}], "must_contain": ["Senior Machine Learning Engineer"]},
+    {"id": "r02", "group": "resume", "question": "whats the role of kavya", "expect_found": true, "pages": [{"source": "kavya_raman_resume.pdf", "page": 1}], "must_contain": ["Machine Learning Engineer"]},
+    {"id": "r03", "group": "resume", "question": "Which company does Kavya work for now?", "expect_found": true, "pages": [{"source": "kavya_raman_resume.pdf", "page": 1}], "must_contain": ["Northwind"]},
+    {"id": "r04", "group": "resume", "question": "How many years of experience does Kavya have?", "expect_found": true, "pages": [{"source": "kavya_raman_resume.pdf", "page": 1}], "must_contain": ["6"]},
+    {"id": "r05", "group": "resume", "question": "What is the HelpDesk Copilot project?", "expect_found": true, "pages": [{"source": "kavya_raman_resume.pdf", "page": 1}], "must_contain": ["support"]},
+    {"id": "r07", "group": "resume", "question": "What programming languages does Kavya know?", "expect_found": true, "pages": [{"source": "kavya_raman_resume.pdf", "page": 1}], "must_contain": ["Python", "SQL"]},
+    {"id": "r08", "group": "resume", "question": "What did Kavya achieve at Contoso?", "expect_found": true, "pages": [{"source": "kavya_raman_resume.pdf", "page": 1}], "must_contain": ["12%"]},
+    {"id": "r10", "group": "resume", "question": "What is the best way to train for a marathon?", "expect_found": false},
+    {"id": "r11", "group": "resume", "question": "What salary does Kavya expect?", "expect_found": false}
   ]
 }

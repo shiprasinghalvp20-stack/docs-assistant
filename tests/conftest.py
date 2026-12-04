@@ -37,9 +37,11 @@ class CountingFakeEmbeddings:
 
         self._fake = DeterministicFakeEmbedding(size=size)
         self.texts_embedded = 0
+        self.embedded: list[str] = []   # every document text embedded, in order
 
     def embed_documents(self, texts):
         self.texts_embedded += len(texts)
+        self.embedded.extend(texts)
         return self._fake.embed_documents(texts)
 
     def embed_query(self, text):
